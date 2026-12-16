@@ -7,5 +7,8 @@ The CNAME file must stay in the repo root, otherwise GitHub forgets the custom d
 ## Status
 - [x] Local project + placeholder page
 - [ ] Decide what the site is for
-- [ ] Create GitHub repo emilhaas/leohaas (public, empty) + enable Pages (branch main, /root)
+- [x] GitHub repo emilhaas/leohaas created, first push 16.12.2026
+- [ ] Enable Pages (branch main, /root) + custom domain
+
+Push: token comes from env EMILHAAS_GITHUB_TOKEN via an inline credential helper (never stored in URL or config).
 - [ ] DNS: CNAME leo -> emilhaas.github.io
