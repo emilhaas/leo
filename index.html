@@ -110,11 +110,10 @@
       filter:drop-shadow(0 0 6px rgba(0,0,0,.6));opacity:.85;transition:opacity .2s}
     .video:hover .play,.video:focus-visible .play{opacity:1}
 
-    /* Music: vinyl cover. On hover the record slides up out of the sleeve. */
+    /* Music: vinyl cover (the record sits hidden behind the sleeve) */
     .vinyl{position:relative;display:block;aspect-ratio:1}
     .vinyl .disc{position:absolute;inset:3%;border-radius:50%;transition:transform .5s ease;
       background:radial-gradient(circle,#ddd 0 14%,#111 15% 17%,#1b1b1b 18% 40%,#111 41% 43%,#1b1b1b 44% 70%,#111 71%)}
-    .work.open .vinyl .disc,.vinyl:focus-visible .disc{transform:translateY(-30%) rotate(40deg)}
     .vinyl .sleeve{position:absolute;inset:0;background:#333 center/cover no-repeat;
       display:grid;place-items:center;text-align:center;padding:1rem;color:#aaa;font-size:.9rem}
     .thumb img{width:100%;display:block}
@@ -322,13 +321,17 @@
     const fill = Math.min(.97, .8 * boost);
     const scale = Math.min(1.6 * boost, area * fill / (across * (med + big) / 2 + (across - 1) * gap));
     const musicScale = scale * .8 / fill;            // music covers: same size as before
+    // videos and pictures: all about as wide as a third of the space, only slightly different
+    const unit = (area - (across - 1) * gap) / across;
     openLi = null;
     items.forEach(li => {
       li.classList.remove('open', 'left', 'below');
       // with chaos, every picture also gets its own size, a bit smaller or bigger
       const own = 1 + chaos * .3 * (rnd(+li.dataset.seed, 7) - .5);
-      const sc = li.dataset.type === 'music' ? musicScale : scale;
-      li.style.setProperty('--w', Math.round(Math.min(area, (li.dataset.big === '1' ? big : med) * sc * own)) + 'px');
+      let w;
+      if (li.dataset.type === 'music') w = (li.dataset.big === '1' ? big : med) * musicScale * own;
+      else w = Math.min(unit * Math.min(1, .82 * boost), big * 1.6 * boost) * (.92 + .08 * rnd(+li.dataset.seed, 7));
+      li.style.setProperty('--w', Math.round(Math.min(area, w)) + 'px');
     });
     const sizes = items.map(li => ({w: li.offsetWidth, h: li.offsetHeight}));
     const placed = [];
@@ -427,6 +430,36 @@
         });
       }
     }
+    // Pack the cluster tighter: every work (after the first four) slides up into any free space above it,
+    // and a little sideways towards the middle, but never above works that are three or more places
+    // newer, so the order stays readable.
+    if (n > 1) {
+      const fixedN = n === 3 ? 4 : 1;
+      for (let pass = 0; pass < 2; pass++) for (let k = fixedN; k < placed.length; k++) {
+        const c = placed[k], g = gap + loose * rnd(+items[k].dataset.seed, 1) * .5;
+        const others = placed.filter((q, m) => m !== k);
+        const ok = t => t.y >= 0 && t.x >= 0 && t.x + t.w <= area && !others.some(q => overlap(t, q, g));
+        const floorY = k >= 3 ? Math.max(...placed.slice(0, k - 2).map(q => q.y)) : 0;
+        // it may slip sideways around a stone in its way, but drift at most 80px from where it was
+        const x0 = c.x, mid = (area - c.w) / 2;
+        const dirs = [Math.sign(mid - c.x) || 1, -(Math.sign(mid - c.x) || 1)];
+        let moved = true;
+        while (moved) {
+          moved = false;
+          if (c.y - 4 < floorY) break;
+          const up = {...c, y: c.y - 4};
+          if (ok(up)) { c.y = up.y; moved = true; continue; }
+          for (const d of dirs) {
+            for (let s = 4; s <= 24 && !moved; s += 4) {
+              const t = {...up, x: c.x + d * s};
+              if (Math.abs(t.x - x0) <= 80 && ok(t)) { c.x = t.x; c.y = t.y; moved = true; }
+            }
+            if (moved) break;
+          }
+        }
+      }
+      items.forEach((li, k) => base.set(li, placed[k]));
+    }
     place(items, placed);
   }
 
@@ -447,63 +480,93 @@
     }, time);
   }
 
-  // Moves the other stones out of the way of the open one, as little as possible, and never onto each other.
-  // Stones closest to the open one are settled first; each keeps its spot if it is free, otherwise it takes
-  // the nearest free spot next to a stone already settled (or, if none, slides down until it is free).
-  function makeRoom(rects, fixed){
-    const f = rects[fixed], fc = {x: f.x + f.w / 2, y: f.y + f.h / 2};
-    const far = r => Math.hypot(r.x + r.w / 2 - fc.x, r.y + r.h / 2 - fc.y);
-    const settled = [f];
+  // Moves the other stones out of the way of the open one, never onto each other.
+  // Works are handled from top to bottom, like a waterfall: a work that is in the way first tries to
+  // step a little aside; if that's not enough it moves down just as far as needed, and the works below
+  // it follow. Works above the open one stay put, so the order stays readable.
+  function makeRoom(rects, fixed, extra){
+    const settled = [rects[fixed], ...extra];
     const free = c => c.x >= 0 && c.x + c.w <= area + 1 && c.y >= 0 && !settled.some(q => overlap(c, q, gap));
-    const order = rects.map((r, i) => i).filter(i => i !== fixed).sort((a, b) => far(rects[a]) - far(rects[b]));
+    const order = rects.map((r, i) => i).filter(i => i !== fixed).sort((a, b) => rects[a].y - rects[b].y);
+    const maxSide = rects[fixed].w * .35;
     for (const i of order) {
       const M = rects[i];
       if (!free(M)) {
-        const away = {x: M.x + M.w / 2 - fc.x, y: M.y + M.h / 2 - fc.y};
         let best = null, bestCost = Infinity;
-        const tryAt = (x, y) => {
-          const c = {x: Math.max(0, Math.min(area - M.w, x)), y: Math.max(0, y), w: M.w, h: M.h};
-          if (!free(c)) return;
-          const dx = c.x - M.x, dy = c.y - M.y;
-          // moving away from the open stone is preferred to moving towards it
-          const cost = Math.abs(dx) + Math.abs(dy) + ((dx * away.x + dy * away.y) < 0 ? 300 : 0);
-          if (cost < bestCost) { bestCost = cost; best = c; }
-        };
-        for (const q of settled) {
-          tryAt(q.x + q.w + gap, M.y); tryAt(q.x - gap - M.w, M.y);
-          tryAt(M.x, q.y + q.h + gap); tryAt(M.x, q.y - gap - M.h);
-          tryAt(q.x + q.w + gap, q.y); tryAt(q.x - gap - M.w, q.y);
-          tryAt(q.x, q.y + q.h + gap);
+        for (let s = 4; s <= maxSide; s += 4) for (const d of [-1, 1]) {
+          const c = {...M, x: M.x + d * s};
+          if (free(c) && s < bestCost) { best = c; bestCost = s; }
         }
-        if (!best) {                                  // last resort: slide straight down until free
-          let c = {...M};
-          while (!free(c)) c.y += 8;
-          best = c;
+        // or down: the first free height (stepping sideways a little may let it stop higher)
+        for (let dy = 4; dy < 4000; dy += 4) {
+          if (dy * 1.2 >= bestCost) break;
+          let c = null;
+          for (const dx of [0, -24, 24, -48, 48]) {
+            const t = {...M, x: Math.max(0, Math.min(area - M.w, M.x + dx)), y: M.y + dy};
+            if (free(t)) { c = t; break; }
+          }
+          if (c) { best = c; bestCost = dy * 1.2; break; }
         }
-        M.x = best.x; M.y = best.y;
+        if (best) { M.x = best.x; M.y = best.y; }
       }
       settled.push(M);
     }
   }
 
-  // Open one work's info: right of the picture if there is room, else left, else below.
+  // Open one work's info: right of the picture, left of it, or below it, whichever makes the
+  // other works move the least.
   function openWork(li){
     if (li === openLi || !base.has(li)) return;
     const items = visible();
     items.forEach(o => o.classList.remove('open', 'left', 'below'));
     const b = base.get(li), cap = li.querySelector('.caption');
-    const capW = cap.offsetWidth;
-    const side = b.x + b.w + capW <= area ? '' : (b.x - capW >= 0 ? 'left' : 'below');
-    if (side) li.classList.add(side);
+    const fixed = items.indexOf(li);
+    let pick = null;
+    for (const side of ['', 'left', 'below']) {
+      li.classList.remove('left', 'below'); if (side) li.classList.add(side);
+      const capW = cap.offsetWidth, capH = cap.offsetHeight;
+      if (side === '' && b.x + b.w + capW > area) continue;
+      if (side === 'left' && b.x - capW < 0) continue;
+      // the space the info needs: only as tall (or wide) as the text itself
+      const capR = side === 'below' ? {x: b.x, y: b.y + b.h, w: b.w, h: capH}
+                 : {x: side ? b.x - capW : b.x + b.w, y: b.y, w: capW, h: capH};
+      const rects = items.map(o => o === li ? {...b} : {...base.get(o)});
+      makeRoom(rects, fixed, [capR]);
+      const cost = rects.reduce((a, r, k) => a + Math.hypot(r.x - base.get(items[k]).x, r.y - base.get(items[k]).y), 0)
+                 + (side === 'below' ? 40 : 0);    // next to the picture is preferred when it's about even
+      if (!pick || cost < pick.cost) pick = {side, capR, rects, cost};
+    }
+    li.classList.remove('left', 'below'); if (pick.side) li.classList.add(pick.side);
     li.classList.add('open');
-    const capH = cap.offsetHeight;
-    const R = side === 'below' ? {x: b.x, y: b.y, w: b.w, h: b.h + capH}
-            : {x: side ? b.x - capW : b.x, y: b.y, w: b.w + capW, h: Math.max(b.h, capH)};
-    // music: the record slides up out of the sleeve, so keep room above it too
-    if (li.querySelector('.vinyl')) { const up = b.h * .33; R.y -= up; R.h += up; }
-    const rects = items.map(o => o === li ? R : {...base.get(o)});
-    makeRoom(rects, items.indexOf(li));
-    rects[items.indexOf(li)] = b;                   // the open picture itself stays where it is
+    const {capR, rects} = pick;
+    const R = rects[fixed];
+    // Then the movement spreads out: works that didn't have to move still follow their moved
+    // neighbours a little, less the further away they are. Tried strongest first; if that would
+    // make anything touch, a gentler version is used, so nothing ever overlaps.
+    const orig = items.map(o => base.get(o));
+    const shift = rects.map((r, k) => ({dx: r.x - orig[k].x, dy: r.y - orig[k].y}));
+    const movers = shift.map((d, k) => k).filter(k => k !== fixed && Math.hypot(shift[k].dx, shift[k].dy) > 1);
+    const reach = (b.w + b.h) * .9;
+    const ctr = r => ({x: r.x + r.w / 2, y: r.y + r.h / 2});
+    for (const strength of [.6, .4, .25, .12]) {
+      const trial = rects.map((r, k) => {
+        if (k === fixed || movers.includes(k)) return {...r};
+        let dx = 0, dy = 0, wsum = 0;
+        const c = ctr(orig[k]);
+        for (const m of movers) {
+          const cm = ctr(orig[m]), wgt = Math.exp(-Math.hypot(c.x - cm.x, c.y - cm.y) / reach);
+          dx += shift[m].dx * wgt; dy += shift[m].dy * wgt; wsum += wgt;
+        }
+        if (!wsum) return {...r};
+        const f = strength * Math.min(1, wsum);
+        return {...r, x: Math.max(0, Math.min(area - r.w, r.x + dx / wsum * f)), y: Math.max(0, r.y + dy / wsum * f)};
+      });
+      let clash = trial.some((t, k) => k !== fixed && overlap(t, capR, gap * .8));
+      for (let a = 0; a < trial.length && !clash; a++) for (let c = a + 1; c < trial.length; c++)
+        if (overlap(trial[a], trial[c], gap * .8)) { clash = true; break; }
+      if (!clash) { trial.forEach((t, k) => Object.assign(rects[k], t)); break; }
+    }
+    rects[fixed] = b;                               // the open picture itself stays where it is
     openLi = li;
     place(items, rects);
   }
