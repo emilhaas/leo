@@ -4,13 +4,205 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leo · haasmartin.com</title>
+  <meta name="description" content="Leo: film, music and other works">
   <style>
-    html,body{height:100%;margin:0}
-    body{display:grid;place-items:center;font-family:system-ui,sans-serif;background:#111;color:#eee}
-    p{opacity:.6}
+    /* ================= LEO STYLE: change colours and fonts here =================
+       Search for "LEO STYLE" to find this block again.
+       Colours: #000 = black, #111 = almost black, #fff = white, #8c8c8c = grey.   */
+    :root{
+      --bg:          #111;      /* page background */
+      --text:        #f2f2f2;   /* main text colour */
+      --dim:         #8c8c8c;   /* year, info line and menu items that are not selected */
+      --font:        system-ui,-apple-system,"Segoe UI",sans-serif;  /* font of the whole page */
+      --name-size:   clamp(1.6rem,2.6vw,2.4rem);  /* size of the name top left */
+      --menu-size:   1.1rem;    /* size of the menu words */
+      --side-width:  20vw;      /* width of the left column (1/5 of the screen) */
+      --cover-size:  340px;     /* width of the vinyl covers */
+      --film-width:  760px;     /* maximum width of the film players */
+    }
+    /* ================= end of LEO STYLE ================= */
+
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font)}
+    a{color:inherit}
+
+    /* Left column: name at the top, menu in the middle of the screen height. Stays put while you scroll. */
+    .side{position:fixed;top:0;left:0;bottom:0;width:var(--side-width);padding:2rem 1.5rem}
+    .name{margin:0;font-size:var(--name-size);font-weight:600;letter-spacing:.03em;line-height:1.1}
+    .name a{text-decoration:none}
+    .menu{position:absolute;top:50%;left:1.5rem;transform:translateY(-50%);
+      list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.8rem}
+    .menu button{all:unset;cursor:pointer;font-size:var(--menu-size);letter-spacing:.08em;
+      text-transform:lowercase;color:var(--dim);transition:color .2s}
+    .menu button:hover,.menu button:focus-visible{color:var(--text)}
+    .menu button.on{color:var(--text);text-decoration:underline;text-underline-offset:.3em}
+
+    /* Right part: the works, newest first */
+    .works{margin:0 0 0 var(--side-width);padding:2rem 3rem 6rem;list-style:none;
+      display:flex;flex-direction:column;gap:4rem}
+    .work .caption{margin-top:.7rem;line-height:1.35}
+    .work .title{font-weight:600}
+    .work .meta{color:var(--dim);font-size:.9rem}
+    .work.hidden{display:none}
+
+    /* Films: player in 16:9 */
+    .player{width:100%;max-width:var(--film-width);aspect-ratio:16/9;background:#222}
+    .player iframe{width:100%;height:100%;border:0;display:block}
+
+    /* Music: vinyl cover. On hover the record slides out to the right. */
+    .vinyl{position:relative;display:block;width:var(--cover-size);max-width:70%;aspect-ratio:1}
+    .vinyl .disc{position:absolute;inset:3%;border-radius:50%;transition:transform .5s ease;
+      background:radial-gradient(circle,#ddd 0 14%,#111 15% 17%,#1b1b1b 18% 40%,#111 41% 43%,#1b1b1b 44% 70%,#111 71%)}
+    .vinyl:hover .disc,.vinyl:focus-visible .disc{transform:translateX(38%) rotate(40deg)}
+    .vinyl .sleeve{position:absolute;inset:0;background:#333 center/cover no-repeat;
+      display:grid;place-items:center;text-align:center;padding:1rem;color:var(--dim);font-size:.9rem}
+
+    /* Placeholder box when a link or cover is still missing */
+    .empty-media{display:grid;place-items:center;color:var(--dim);font-size:.9rem}
+
+    /* Phones and narrow screens: name and menu go on top in one row */
+    @media (max-width:700px){
+      .side{position:static;width:auto;padding:1.5rem 1.25rem 0;display:flex;align-items:baseline;
+        justify-content:space-between;gap:1rem;flex-wrap:wrap}
+      .menu{position:static;transform:none;flex-direction:row;gap:1.1rem}
+      .works{margin-left:0;padding:2rem 1.25rem 4rem;gap:3rem}
+      .vinyl{max-width:80%}
+    }
+    @media (prefers-reduced-motion:reduce){.vinyl .disc{transition:none}}
   </style>
 </head>
 <body>
-  <main><h1>leo.haasmartin.com</h1><p>Coming soon.</p></main>
+  <nav class="side">
+    <!-- The name top left. Change the text between > and < -->
+    <h1 class="name"><a href="https://leo.haasmartin.com">Leo</a></h1>
+    <ul class="menu">
+      <li><button data-type="film">film</button></li>
+      <li><button data-type="music">music</button></li>
+      <li><button data-type="other">other</button></li>
+    </ul>
+  </nav>
+  <ol class="works" id="works"><li>Loading…</li></ol>
+
+  <script>
+  // The works come from works.csv (columns: date,type,title,link,cover,info).
+  // date:  a year (2024) or a full date (14.11.2024). Newest goes on top.
+  // type:  film, music or other (this is what the menu filters by).
+  // link:  film = YouTube or Vimeo link (normal link from the address bar is fine),
+  //        music = Bandcamp link, other = any link (or empty).
+  // cover: music: image file in the repo (e.g. covers/record.jpg) or an image web address.
+  //        other: optional picture.
+  // info:  optional small line under the title.
+  const list = document.getElementById('works');
+
+  function parseCSV(text){
+    const rows = [];
+    for (const line of text.split(/\r?\n/)){
+      if (!line.trim()) continue;
+      const cells = []; let cur = '', q = false;
+      for (let i = 0; i < line.length; i++){
+        const c = line[i];
+        if (q){ if (c === '"' && line[i+1] === '"'){ cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+        else if (c === '"') q = true;
+        else if (c === ','){ cells.push(cur.trim()); cur = ''; }
+        else cur += c;
+      }
+      cells.push(cur.trim()); rows.push(cells);
+    }
+    const head = rows.shift().map(h => h.toLowerCase());
+    return rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] || ''])));
+  }
+
+  // Reads 2024, 2024-11-14, 14.11.2024, 14-11-2024 or 14/11/2024. Unreadable dates go to the bottom.
+  function readDate(d){
+    d = d.trim(); let m;
+    if ((m = d.match(/^(\d{4})$/))) return {key: m[1] + '-00-00', year: m[1]};
+    if ((m = d.match(/^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})$/))) return {key: m[1] + '-' + m[2].padStart(2,'0') + '-' + m[3].padStart(2,'0'), year: m[1]};
+    if ((m = d.match(/^(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{4})$/))) return {key: m[3] + '-' + m[2].padStart(2,'0') + '-' + m[1].padStart(2,'0'), year: m[3]};
+    return {key: '', year: d};
+  }
+
+  // Turns a normal YouTube or Vimeo link into a player address.
+  function embedURL(link){
+    let m;
+    if ((m = link.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/))) return 'https://www.youtube-nocookie.com/embed/' + m[1];
+    if ((m = link.match(/vimeo\.com\/(?:video\/)?(\d+)(?:\/(\w+))?/))) return 'https://player.vimeo.com/video/' + m[1] + (m[2] ? '?h=' + m[2] : '');
+    return '';
+  }
+
+  function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function linkTo(a, href){ a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+
+  function media(w){
+    if (w.kind === 'film'){
+      const box = el('div', 'player');
+      const src = embedURL(w.link);
+      if (src){
+        const f = document.createElement('iframe');
+        f.src = src; f.title = w.title; f.loading = 'lazy';
+        f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true;
+        box.appendChild(f);
+      } else { box.classList.add('empty-media'); box.textContent = 'YouTube or Vimeo link goes here'; }
+      return box;
+    }
+    if (w.kind === 'music'){
+      const a = w.link ? linkTo(el('a', 'vinyl'), w.link) : el('div', 'vinyl');
+      if (w.link) a.setAttribute('aria-label', w.title + ' on Bandcamp');
+      const sleeve = el('div', 'sleeve');
+      if (w.cover) sleeve.style.backgroundImage = 'url("' + w.cover + '")';
+      else sleeve.textContent = 'cover image goes here';
+      a.append(el('div', 'disc'), sleeve);
+      return a;
+    }
+    if (w.cover){   // other: optional picture, optional link
+      const img = el('img'); img.src = w.cover; img.alt = w.title; img.style.maxWidth = '100%'; img.style.maxHeight = '60vh';
+      return w.link ? linkTo(el('a'), w.link).appendChild(img).parentNode : img;
+    }
+    return null;
+  }
+
+  function item(w){
+    const li = el('li', 'work');
+    li.dataset.type = w.kind;
+    const m = media(w); if (m) li.appendChild(m);
+    const cap = el('div', 'caption');
+    // "other" without a picture: the title itself is the link
+    const title = (w.kind === 'other' && w.link && !w.cover) ? linkTo(el('a', 'title', w.title), w.link) : el('div', 'title', w.title);
+    // The small grey line: year · type · info. Items are separated by " · "
+    const meta = [w.d.year, w.kind, w.info].filter(x => x).join(' · ');
+    cap.append(title, el('div', 'meta', meta));
+    li.appendChild(cap);
+    return li;
+  }
+
+  fetch('works.csv', {cache: 'no-cache'})
+    .then(r => r.ok ? r.text() : Promise.reject())
+    .then(text => {
+      const works = parseCSV(text)
+        .filter(w => w.title || w.link)
+        .map(w => ({...w, kind: (w.type || 'other').toLowerCase(), d: readDate(w.date || '')}))
+        .sort((a, b) => b.d.key.localeCompare(a.d.key));   // newest first
+      list.textContent = '';
+      for (const w of works) list.appendChild(item(w));
+      applyFilter();
+    })
+    .catch(() => { list.textContent = 'Nothing here yet.'; });
+
+  // Menu: everything is shown at first. Clicking film/music/other shows only that kind.
+  // Clicking the selected word again shows everything again.
+  let current = '';
+  const buttons = document.querySelectorAll('.menu button');
+  function applyFilter(){
+    buttons.forEach(b => b.classList.toggle('on', b.dataset.type === current));
+    document.querySelectorAll('.work').forEach(w => w.classList.toggle('hidden', !!current && w.dataset.type !== current));
+  }
+  buttons.forEach(b => b.addEventListener('click', () => {
+    current = current === b.dataset.type ? '' : b.dataset.type;
+    history.replaceState(null, '', current ? '#' + current : location.pathname);
+    applyFilter(); window.scrollTo(0, 0);
+  }));
+  // A link like leo.haasmartin.com/#music opens with that filter already on.
+  if (['film', 'music', 'other'].includes(location.hash.slice(1))) current = location.hash.slice(1);
+  applyFilter();
+  </script>
 </body>
 </html>
