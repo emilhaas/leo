@@ -23,8 +23,8 @@
       --large:       360px;     /* width of the bigger pictures / players */
       --across:      3;         /* about how many pictures side by side. Sizes adapt to the window
                                    so that this many fit (on a normal laptop the sizes above are used) */
-      --gap:         2.5rem;    /* smallest space between pictures */
-      --loose:       2.5rem;    /* extra uneven space between pictures (0 = packed tight) */
+      --gap:         1.25rem;   /* smallest space between pictures */
+      --loose:       1.5rem;    /* extra uneven space between pictures (0 = packed tight) */
       --chaos:       1;         /* how wild the arrangement is: 0 = calm, 1 = loose, 2 = very wild */
       --line-color:  #000;      /* colour of the lines between the works in the chrono list */
       --info-width:  15rem;     /* width of the info that opens next to a picture */
@@ -70,6 +70,7 @@
     .chrono a.c-title{text-decoration:none}
     .chrono a.c-title:hover{text-decoration:underline}
     .chrono .c-kind,.chrono .c-info{opacity:.75;font-size:.9rem}
+    .chrono .links{display:inline}
 
     /* Right part: the works, laid like cobblestones. The newest sits at the top, older ones follow
        further and further down. Positions are worked out by the script. */
@@ -92,6 +93,8 @@
     .work.below .caption-in{padding:.7rem 0 0}
     .title{font-weight:600}
     .meta{opacity:.75;font-size:.9rem}
+    .links{display:block}
+    .links a{text-underline-offset:.2em}
 
     /* Films: player in 16:9 */
     .player{aspect-ratio:16/9;background:#222}
@@ -168,7 +171,9 @@
   //        if it lands in another column by mistake, the page still finds it.
   // cover: music: image file in the repo (e.g. covers/record.jpg) or an image web address.
   //        other: optional picture.
-  // info:  optional small line under the title.
+  // info:  optional small line under the title. More web addresses (Discogs, Spotify, ...) can go
+  //        here too, separated by spaces; they show as small named links ("Bandcamp · Discogs").
+  //        The order of the addresses doesn't matter: pictures, main link and extra links are recognised.
   const list = document.getElementById('works');
 
   function parseCSV(text){
@@ -239,7 +244,7 @@
     }
     if (w.kind === 'music'){
       const a = w.link ? linkTo(el('a', 'vinyl thumb'), w.link) : el('div', 'vinyl thumb');
-      if (w.link) a.setAttribute('aria-label', w.title + ' on Bandcamp');
+      if (w.link) a.setAttribute('aria-label', w.title + ' on ' + siteName(w.link));
       const sleeve = el('div', 'sleeve');
       if (w.cover) sleeve.style.backgroundImage = 'url("' + w.cover + '")';
       else sleeve.textContent = 'cover image goes here';
@@ -269,6 +274,7 @@
     const btn = document.querySelector('.menu button[data-type="' + w.kind + '"]');
     const meta = [w.d.year, btn ? btn.textContent : w.kind, w.info].filter(x => x).join(' · ');
     inner.append(el('div', 'title', w.title), el('div', 'meta', meta));
+    if (w.more.length) inner.append(linkLine(w, 'meta links'));
     cap.appendChild(inner); li.appendChild(cap);
     // Hover: open the info. If there is no room on the right, it opens below instead.
     li.addEventListener('mouseenter', () => { if (touch()) return; clearTimeout(closeTimer); wanted = li; if (!moving) openWork(li); });
@@ -280,9 +286,10 @@
   }
 
   // ===== Cobblestone layout =====
-  // The newest work sits at the top. Every next (older) work is put in the highest free spot,
-  // touching the stones already laid, so the works run from top to bottom, newest to oldest.
-  // Uneven sizes and gaps keep the pattern loose like cobblestones, without straight rows.
+  // The works form a rough oval. The newest sits uppermost in the middle; the 2nd goes left (starting
+  // 3/4 down the newest), the 3rd in the middle below the newest, the 4th right, a bit lower than the 3rd.
+  // After that the works keep going down in rows, read left to right, with mixed-up heights so the
+  // order is there but not obvious. Uneven sizes and gaps keep it loose like cobblestones.
   const touch = () => document.body.classList.contains('touch');
   const visible = () => [...list.querySelectorAll('.work:not(.hidden)')];
   function px(name){                      // reads a size from LEO STYLE in pixels
@@ -308,7 +315,7 @@
     const chaos = across === 1 ? 0 : num('--chaos');   // phones: always calm, one below the other
     // Sizes adapt so that about "across" pictures fit side by side, leaving a little room to wiggle
     // (that room is what keeps the stones from lining up in straight columns).
-    const scale = Math.min(1.6, area * .9 / (across * (med + big) / 2 + (across - 1) * gap));
+    const scale = Math.min(1.6, area * .8 / (across * (med + big) / 2 + (across - 1) * gap));
     openLi = null;
     items.forEach(li => {
       li.classList.remove('open', 'left', 'below');
@@ -318,50 +325,97 @@
     });
     const sizes = items.map(li => ({w: li.offsetWidth, h: li.offsetHeight}));
     const placed = [];
-    let reached = 0;                                  // how far down the older works have got
-    items.forEach((li, i) => {
-      const r = sizes[i], seed = +li.dataset.seed;
-      const g = gap + loose * rnd(seed, 1);           // each stone keeps its own bit of extra space
-      // each stone gets its own sideways shift, so the stones don't stack up in straight columns
-      const shift = (rnd(seed, 5) - .5) * gap * (2.5 + 4 * chaos);
-      // each stone may sit a little lower than the top, so the first row is not a straight line either
-      const floor = across === 1 ? 0 : loose * (1.5 + 2 * chaos) * rnd(seed, 6);
-      // an older work may tuck in a little higher than the one before, but never jump far back up
-      const minY = Math.max(0, reached - r.h * (.6 + .3 * chaos));
-      let best = null, bestScore = Infinity;
-      const tryAt = (x, y, k, sideways) => {
-        x = Math.max(0, Math.min(area - r.w, x + (sideways ? shift : 0))); y = Math.max(floor, minY, y);
-        const c = {x, y, w: r.w, h: r.h};
-        for (const q of placed) if (overlap(c, q, g)) return;
-        // the higher the better; among spots at about the same height, the one more to the left
-        const score = y + x * .15 + gap * (.6 + 2.5 * chaos) * rnd(seed, k);
-        if (score < bestScore) { bestScore = score; best = c; }
+    const n = Math.min(across, 3);                     // columns: 3 on laptops, fewer on small screens
+    const avgH = sizes.length ? sizes.reduce((a, r) => a + r.h, 0) / sizes.length : 0;
+    const wob = Math.max(chaos, .3);                   // a little irregularity always stays
+
+    // Puts work i at (x, y). If that spot is taken it first slides sideways (dir: -1 left, 1 right,
+    // 0 either way), then downwards, until it is free. So nothing ever overlaps.
+    function put(i, x, y, dir){
+      const r = sizes[i], g = gap + loose * rnd(+items[i].dataset.seed, 1);
+      const at = (x, y) => ({x: Math.max(0, Math.min(area - r.w, x)), y: Math.max(0, y), w: r.w, h: r.h});
+      const free = c => !placed.some(q => overlap(c, q, g));
+      let c = at(x, y);
+      if (!free(c)) {
+        let found = null;
+        for (let s = 4; s <= 160 && !found; s += 4)
+          for (const d of dir ? [dir] : [-1, 1]) { const t = at(x + d * s, y); if (free(t)) { found = t; break; } }
+        if (!found) for (let s = 4; !found && s < 20000; s += 4) { const t = at(x, y + s); if (free(t)) found = t; }
+        c = found;
+      }
+      placed.push(c); base.set(items[i], c);
+      return c;
+    }
+
+    if (n === 1) {                                    // phones: one below the other
+      let y = 0;
+      items.forEach((li, i) => { const c = put(i, (area - sizes[i].w) / 2, y, 0); y = c.y + c.h + gap; });
+    } else if (items.length) {
+      // The cluster is roughly oval: one work on top in the middle, then wider rows, narrowing again at the end.
+      const jit = (i, k) => (rnd(+items[i].dataset.seed, k) - .5) * 110 * wob;   // sideways wobble
+      const xAt = (i, col, inset) => {
+        const w = sizes[i].w, j = Math.abs(jit(i, 11));
+        return col === 'L' ? inset + j
+             : col === 'R' ? area - w - inset - j
+             : col === 'HL' ? area / 2 - gap / 2 - w - j
+             : col === 'HR' ? area / 2 + gap / 2 + j
+             : (area - w) / 2 + jit(i, 12);            // C: middle
       };
-      if (!placed.length) tryAt((rnd(seed, 2) - .5) * gap, 0, 0);
-      let k = 3;
-      for (const p of placed) {
-        // spots right / left of a stone, at several heights; and above / below, at several sideways shifts
-        for (const f of [0, 1, .5, -.3, 1.3]) {
-          const y = p.y + (p.h - r.h) * Math.min(Math.max(f, 0), 1) + (f < 0 ? f * r.h : f > 1 ? (f - 1) * p.h : 0);
-          tryAt(p.x + p.w + g, y, k++); tryAt(p.x - g - r.w, y, k++);
-          const x = p.x + (p.w - r.w) * Math.min(Math.max(f, 0), 1) + (f < 0 ? f * r.w : f > 1 ? (f - 1) * p.w : 0);
-          tryAt(x, p.y + p.h + g, k++, true); tryAt(x, p.y - g - r.h, k++, true);
+      const dirOf = col => col === 'L' || col === 'HL' ? -1 : col === 'R' || col === 'HR' ? 1 : 0;
+      const bottom = {L: 0, C: 0, R: 0};              // how far down each column reaches
+      const note = (col, c) => {
+        const cols = col === 'HL' ? ['L', 'C'] : col === 'HR' ? ['C', 'R'] : [col];
+        cols.forEach(k => bottom[k] = Math.max(bottom[k], c.y + c.h));
+      };
+      const colsFor = n === 3 ? ['L', 'C', 'R'] : ['L', 'R'];
+      const bot = col => col === 'HL' ? Math.max(bottom.L, bottom.C) : col === 'HR' ? Math.max(bottom.C, bottom.R) : bottom[col];
+
+      // 1st: the newest, uppermost and central
+      const first = put(0, xAt(0, 'C', 0), 0, 0); note('C', first); if (n === 2) { bottom.L = bottom.R = first.h; }
+      let i = 1;
+      // 2nd: left, starting 3/4 down the newest. 3rd: middle, below the newest. 4th: right, a bit lower than the 3rd.
+      if (n === 3) {
+        if (i < items.length) { note('L', put(i, xAt(i, 'L', 0), first.y + first.h * .75, -1)); i++; }
+        let third = null;
+        if (i < items.length) { third = put(i, xAt(i, 'C', 0), first.y + first.h + gap, 0); note('C', third); i++; }
+        if (i < items.length) { note('R', put(i, xAt(i, 'R', 0), third.y + third.h * .25, 1)); i++; }
+      }
+      // From here on: rows read left to right, but each row's heights are mixed up so they don't
+      // form a staircase going down to the right. Most rows hold three works, some only two (in
+      // between the columns), so no straight columns form. At the end the rows narrow in again:
+      // the second-to-last row has two works, the last one a single work in the middle (oval).
+      const m = items.length - i, plan = [];
+      if (n === 3) {
+        const tail = m >= 3 ? [2, 1] : m ? [m] : [];
+        let rest = m - tail.reduce((a, b) => a + b, 0), k = i;
+        while (rest > 0) {
+          // a two-work row now and then, but never two in a row and not right after the top
+          const last = plan[plan.length - 1];
+          const two = rest === 2 || (rest === 4 && last !== 2) ||
+            (rest > 4 && plan.length > 0 && last !== 2 && rnd(+items[k].dataset.seed, 15) < .3);
+          const size = rest === 1 ? 1 : two ? 2 : 3;
+          plan.push(size); rest -= size; k += size;
         }
+        plan.push(...tail);
+      } else {
+        for (let rest = m; rest > 0; rest -= 2) plan.push(Math.min(2, rest));
       }
-      if (!best) {                                    // fallback: below everything
-        const bottom = Math.max(0, ...placed.map(q => q.y + q.h));
-        best = {x: Math.max(0, (area - r.w) / 2), y: bottom + g, w: r.w, h: r.h};
+      for (const size of plan) {
+        const cols = size === 1 ? ['C'] : size === 2 ? (n === 3 ? ['HL', 'HR'] : ['L', 'R']) : ['L', 'C', 'R'];
+        // drops for each work in this row; never steadily increasing left to right
+        const drop = cols.map((c, k) => rnd(+items[i + k].dataset.seed, 13) * avgH * .45 * wob);
+        if (drop.length === 3 && drop[0] < drop[1] && drop[1] < drop[2])
+          rnd(+items[i].dataset.seed, 14) < .5 ? drop.reverse() : ([drop[1], drop[2]] = [drop[2], drop[1]]);
+        if (drop.length === 2 && drop[0] < drop[1] && rnd(+items[i].dataset.seed, 14) < .5) drop.reverse();
+        // the row starts around the middle of where the columns end, so shorter columns get filled up
+        const bots = cols.map(bot), rowTop = bots.reduce((a, b) => a + b, 0) / bots.length - avgH * .1 + gap;
+        cols.forEach((col, k) => {
+          const y = Math.max(bot(col) + gap, rowTop + drop[k]);
+          note(col, put(i, xAt(i, col, 0), y, dirOf(col)));
+          i++;
+        });
       }
-      // Then let the stone settle: nudge it upwards until it touches another (or its own top line).
-      const fits = c => c.y >= Math.max(floor, minY) && !placed.some(q => overlap(c, q, g));
-      for (let step = 0; step < 150; step++) {
-        const next = {...best, y: best.y - 4};
-        if (!fits(next)) break;
-        best = next;
-      }
-      reached = Math.max(reached, best.y);
-      placed.push(best); base.set(li, best);
-    });
+    }
     place(items, placed);
   }
 
@@ -382,28 +436,42 @@
     }, time);
   }
 
-  // Pushes the other stones out of the way of the open one (and of each other), as little as possible.
+  // Moves the other stones out of the way of the open one, as little as possible, and never onto each other.
+  // Stones closest to the open one are settled first; each keeps its spot if it is free, otherwise it takes
+  // the nearest free spot next to a stone already settled (or, if none, slides down until it is free).
   function makeRoom(rects, fixed){
     const f = rects[fixed], fc = {x: f.x + f.w / 2, y: f.y + f.h / 2};
     const far = r => Math.hypot(r.x + r.w / 2 - fc.x, r.y + r.h / 2 - fc.y);
-    for (let round = 0; round < 80; round++) {
-      let moved = false;
-      for (let a = 0; a < rects.length; a++) for (let b = a + 1; b < rects.length; b++) {
-        if (!overlap(rects[a], rects[b], gap)) continue;
-        let m = a, o = b;
-        if (a === fixed || (b !== fixed && far(rects[b]) > far(rects[a]))) { m = b; o = a; }
-        const M = rects[m], O = rects[o];
-        const away = {x: M.x + M.w / 2 - (O.x + O.w / 2), y: M.y + M.h / 2 - (O.y + O.h / 2)};
-        const options = [
-          {dx: O.x + O.w + gap - M.x, dy: 0}, {dx: O.x - gap - M.w - M.x, dy: 0},
-          {dx: 0, dy: O.y + O.h + gap - M.y}, {dx: 0, dy: O.y - gap - M.h - M.y}
-        ].filter(d => M.x + d.dx >= 0 && M.x + d.dx + M.w <= area && M.y + d.dy >= 0)
-         .map(d => ({...d, cost: Math.abs(d.dx) + Math.abs(d.dy) + ((d.dx * away.x + d.dy * away.y) < 0 ? 400 : 0)}))
-         .sort((p, q) => p.cost - q.cost);
-        const d = options[0] || {dx: 0, dy: O.y + O.h + gap - M.y};
-        M.x += d.dx; M.y += d.dy; moved = true;
+    const settled = [f];
+    const free = c => c.x >= 0 && c.x + c.w <= area + 1 && c.y >= 0 && !settled.some(q => overlap(c, q, gap));
+    const order = rects.map((r, i) => i).filter(i => i !== fixed).sort((a, b) => far(rects[a]) - far(rects[b]));
+    for (const i of order) {
+      const M = rects[i];
+      if (!free(M)) {
+        const away = {x: M.x + M.w / 2 - fc.x, y: M.y + M.h / 2 - fc.y};
+        let best = null, bestCost = Infinity;
+        const tryAt = (x, y) => {
+          const c = {x: Math.max(0, Math.min(area - M.w, x)), y: Math.max(0, y), w: M.w, h: M.h};
+          if (!free(c)) return;
+          const dx = c.x - M.x, dy = c.y - M.y;
+          // moving away from the open stone is preferred to moving towards it
+          const cost = Math.abs(dx) + Math.abs(dy) + ((dx * away.x + dy * away.y) < 0 ? 300 : 0);
+          if (cost < bestCost) { bestCost = cost; best = c; }
+        };
+        for (const q of settled) {
+          tryAt(q.x + q.w + gap, M.y); tryAt(q.x - gap - M.w, M.y);
+          tryAt(M.x, q.y + q.h + gap); tryAt(M.x, q.y - gap - M.h);
+          tryAt(q.x + q.w + gap, q.y); tryAt(q.x - gap - M.w, q.y);
+          tryAt(q.x, q.y + q.h + gap);
+        }
+        if (!best) {                                  // last resort: slide straight down until free
+          let c = {...M};
+          while (!free(c)) c.y += 8;
+          best = c;
+        }
+        M.x = best.x; M.y = best.y;
       }
-      if (!moved) break;
+      settled.push(M);
     }
   }
 
@@ -420,6 +488,8 @@
     const capH = cap.offsetHeight;
     const R = side === 'below' ? {x: b.x, y: b.y, w: b.w, h: b.h + capH}
             : {x: side ? b.x - capW : b.x, y: b.y, w: b.w + capW, h: Math.max(b.h, capH)};
+    // music: the record slides up out of the sleeve, so keep room above it too
+    if (li.querySelector('.vinyl')) { const up = b.h * .33; R.y -= up; R.h += up; }
     const rects = items.map(o => o === li ? R : {...base.get(o)});
     makeRoom(rects, items.indexOf(li));
     rects[items.indexOf(li)] = b;                   // the open picture itself stays where it is
@@ -453,11 +523,7 @@
       const works = parseCSV(text)
         .filter(w => w.title || w.link)
         .map(w => {
-          // If the link was typed into another column (or an extra one), find it there.
-          const url = /https?:\/\/\S+/;
-          if (!url.test(w.link)) w.link = (w.cells.find(c => url.test(c) && c !== w.cover) || '').match(url)?.[0] || '';
-          // Web addresses never show in the info line.
-          w.info = (w.info || '').replace(/https?:\/\/\S+/g, '').trim();
+          sortLinks(w);
           return {...w, kind: (w.type || 'other').toLowerCase(), d: readDate(w.date || '')};
         })
         .sort((a, b) => b.d.key.localeCompare(a.d.key));   // newest first
@@ -468,13 +534,48 @@
     })
     .catch(() => { list.textContent = 'Nothing here yet.'; });
 
+  // All web addresses of a work, in whatever column they were typed, are sorted out here:
+  //  - a picture address (.jpg, .png, Bandcamp image ...) becomes the cover, if the cover is still empty
+  //  - a YouTube/Vimeo or Bandcamp address becomes the main link (click on the picture);
+  //    otherwise the first other address does
+  //  - every further address (Discogs, Spotify, ...) becomes a small named link in the info
+  // Web addresses themselves never show as text.
+  const URLS = /https?:\/\/[^\s",]+/g;
+  const isImage = u => /\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(u) || /bcbits\.com\/img\//.test(u);
+  const isMain = u => !!embedURL(u) || /bandcamp\.com/.test(u);
+  const NAMES = {discogs: 'Discogs', bandcamp: 'Bandcamp', spotify: 'Spotify', soundcloud: 'SoundCloud',
+    youtube: 'YouTube', youtu: 'YouTube', vimeo: 'Vimeo', apple: 'Apple Music', instagram: 'Instagram'};
+  function siteName(u){
+    const host = new URL(u).hostname.replace(/^www\./, '');
+    const key = Object.keys(NAMES).find(k => host.split('.').includes(k) || host.startsWith(k + '.'));
+    if (key) return NAMES[key];
+    const part = host.split('.').slice(-2, -1)[0] || host;
+    return part[0].toUpperCase() + part.slice(1);
+  }
+  function sortLinks(w){
+    const all = [...new Set(w.cells.flatMap(c => c.match(URLS) || []))];
+    if (!isImage(w.cover)) w.cover = all.find(isImage) || '';
+    const rest = all.filter(u => u !== w.cover && !isImage(u));
+    w.link = rest.find(isMain) || rest[0] || '';
+    w.more = rest.filter(u => u !== w.link || !embedURL(u)).map(u => ({href: u, name: siteName(u)}));
+    w.info = (w.info || '').replace(URLS, '').replace(/\s+/g, ' ').trim();
+  }
+  // The named links (Bandcamp · Discogs ...) as a little line of words
+  function linkLine(w, cls){
+    const line = el('span', cls);
+    w.more.forEach((m, k) => { if (k) line.append(' · '); line.append(linkTo(el('a', '', m.name), m.href)); });
+    return line;
+  }
+
   // Chrono: one line per work: year | title (clickable if there is a link) | kind | info
   const chrono = document.getElementById('chrono');
   function row(w){
     const li = el('li'); li.dataset.type = w.kind;
     const btn = document.querySelector('.menu button[data-type="' + w.kind + '"]');
     const title = w.link ? linkTo(el('a', 'c-title', w.title), w.link) : el('span', 'c-title', w.title);
-    li.append(el('span', 'c-year', w.d.year), title, el('span', 'c-kind', btn ? btn.textContent : w.kind), el('span', 'c-info', w.info));
+    const info = el('span', 'c-info', w.info);
+    if (w.more.length) { if (w.info) info.append(' · '); info.append(linkLine(w, 'links')); }
+    li.append(el('span', 'c-year', w.d.year), title, el('span', 'c-kind', btn ? btn.textContent : w.kind), info);
     return li;
   }
 
