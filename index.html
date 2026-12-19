@@ -23,6 +23,7 @@
       --scatter:     5rem;      /* how far pictures may drop down (0 = all in straight rows) */
       --gap:         2.5rem;    /* space between the pictures */
       --info-width:  15rem;     /* width of the info that opens next to a picture */
+      --move-time:   550ms;     /* how long the pictures take to glide aside (0ms = jump) */
     }
     /* ================= end of LEO STYLE ================= */
 
@@ -51,14 +52,13 @@
 
     /* The info: hidden until you hover over a picture. Then it opens next to it
        (or below it, if there is no room on the right) and pushes the others aside. */
-    .caption{flex:none;overflow:hidden;opacity:0;line-height:1.35;
-      transition:width .35s ease,max-height .35s ease,opacity .3s ease}
+    .caption{flex:none;overflow:hidden;opacity:0;line-height:1.35;transition:opacity .3s ease}
+    .work.open .caption{transition:opacity .35s ease calc(var(--move-time) * .5)}  /* text fades in once there is room */
     .work:not(.below) .caption{width:0}
     .work.open:not(.below) .caption{width:var(--info-width);opacity:1}
     .work.below{flex-direction:column}
     .work.below .caption{width:var(--w,var(--medium));max-width:calc(100vw - 2.5rem);max-height:0}
     .work.below.open .caption{max-height:20rem;opacity:1}
-    .instant .caption{transition:none}
     .caption-in{width:var(--info-width);padding-left:1.2rem}
     .work.below .caption-in{width:auto;padding:.7rem 0 0}
     .title{font-weight:600}
@@ -204,22 +204,50 @@
     inner.append(el('div', 'title', w.title), el('div', 'meta', meta));
     cap.appendChild(inner); li.appendChild(cap);
     // Hover: open the info. If there is no room on the right, it opens below instead.
-    let timer;
-    li.addEventListener('mouseenter', () => {
-      clearTimeout(timer);
-      if (!li.classList.contains('open')){
-        // close any other open work at once, so we measure the real free space
-        list.classList.add('instant');
-        list.querySelectorAll('.work.open').forEach(o => o.classList.remove('open'));
-        li.classList.remove('below');
-        const room = list.getBoundingClientRect().right - 48 - li.getBoundingClientRect().right;
-        li.classList.toggle('below', room < cap.firstChild.offsetWidth + 40);
-        list.offsetWidth; list.classList.remove('instant');
-      }
+    li.addEventListener('mouseenter', () => { clearTimeout(closeTimer); wanted = li; if (!moving) openWork(li); });
+    li.addEventListener('mouseleave', () => {
+      if (wanted === li) wanted = null;
+      closeTimer = setTimeout(() => { if (!moving && !wanted) glide(() => li.classList.remove('open')); }, 150);
+    });
+    return li;
+  }
+
+  // Smooth movement: remember where every picture is, make the change, then let each
+  // picture glide from its old place to its new one (instead of jumping).
+  let moving = false, wanted = null, closeTimer;
+  function glide(change){
+    const items = [...list.querySelectorAll('.work:not(.hidden)')];
+    const before = items.map(i => i.getBoundingClientRect());     // where they are now (also mid-glide)
+    items.forEach(i => i.getAnimations().forEach(a => a.cancel()));
+    change();
+    const time = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--move-time')) || 0;
+    if (!time || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    moving = true;
+    items.forEach((i, n) => {
+      const a = before[n], b = i.getBoundingClientRect();
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      i.animate([{transform: 'translate(' + dx + 'px,' + dy + 'px)'}, {transform: 'none'}],
+        {duration: time, easing: 'cubic-bezier(.25,.8,.25,1)'});
+    });
+    // While pictures glide, the mouse may pass over others: wait, then open the one under the mouse.
+    setTimeout(() => {
+      moving = false;
+      if (wanted && wanted.matches(':hover')) { if (!wanted.classList.contains('open')) openWork(wanted); }
+      else { wanted = null; const o = list.querySelector('.work.open'); if (o && !o.matches(':hover')) glide(() => o.classList.remove('open')); }
+    }, time);
+  }
+
+  // Open one work's info (closing any other). If there is no room on the right, it opens below.
+  function openWork(li){
+    if (li.classList.contains('open')) return;
+    glide(() => {
+      list.querySelectorAll('.work.open').forEach(o => o.classList.remove('open'));
+      li.classList.remove('below');
+      const room = list.getBoundingClientRect().right - 48 - li.getBoundingClientRect().right;
+      li.classList.toggle('below', room < li.querySelector('.caption-in').offsetWidth + 40);
       li.classList.add('open');
     });
-    li.addEventListener('mouseleave', () => { timer = setTimeout(() => li.classList.remove('open'), 150); });
-    return li;
   }
 
   // Touch screens have no hover: show all info below the pictures instead.
