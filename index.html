@@ -37,7 +37,7 @@
     /* Three rows: name | menu | empty. The menu sits exactly in the middle of the screen height;
        only if the name is too big (or the window too short) does it move down, so they never overlap. */
     .side{position:fixed;top:0;left:0;bottom:0;width:var(--side-width);padding:2rem 1.5rem;
-      display:grid;grid-template-rows:1fr auto 1fr;row-gap:2rem;overflow-y:auto}
+      display:grid;grid-template-rows:1fr auto 1fr;row-gap:2rem}
     .name{margin:0;font-size:var(--name-size);font-weight:600;letter-spacing:.03em;line-height:1.1;
       white-space:nowrap;align-self:start}         /* lines only break where the name has a <br> */
     .name a{text-decoration:none}
@@ -104,7 +104,7 @@
     /* Phones and narrow screens: name and menu go on top in one row */
     @media (max-width:700px){
       .side{position:static;width:auto;padding:1.5rem 1.25rem 0;display:flex;align-items:flex-end;
-        justify-content:space-between;gap:1rem;flex-wrap:wrap;overflow:visible}
+        justify-content:space-between;gap:1rem;flex-wrap:wrap}
       .menu{flex-direction:row;flex-wrap:wrap;gap:.4rem 1.1rem}
       .works{margin-left:0;padding:2rem 1.25rem 4rem;gap:2rem}
       .work{margin-left:0}                       /* no sideways shift on phones, so nothing sticks out */
