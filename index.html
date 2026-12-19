@@ -17,8 +17,12 @@
       --name-size:   clamp(1.6rem,2.6vw,2.4rem);  /* size of the name top left */
       --menu-size:   1.1rem;    /* size of the menu words */
       --side-width:  20vw;      /* width of the left column (1/5 of the screen) */
-      --cover-size:  340px;     /* width of the vinyl covers */
-      --film-width:  760px;     /* maximum width of the film players */
+      --small:       220px;     /* width of a small picture / player */
+      --medium:      300px;     /* width of a medium picture / player */
+      --large:       400px;     /* width of a large picture / player */
+      --scatter:     5rem;      /* how far pictures may drop down (0 = all in straight rows) */
+      --gap:         2.5rem;    /* space between the pictures */
+      --info-width:  15rem;     /* width of the info that opens next to a picture */
     }
     /* ================= end of LEO STYLE ================= */
 
@@ -37,36 +41,57 @@
     .menu button:hover,.menu button:focus-visible{color:var(--text)}
     .menu button.on{color:var(--text);text-decoration:underline;text-underline-offset:.3em}
 
-    /* Right part: the works, newest first */
+    /* Right part: the works, newest first, read like a text: left to right, then the next row.
+       Each picture gets its own size and drops down a little, so the rows look loose. */
     .works{margin:0 0 0 var(--side-width);padding:2rem 3rem 6rem;list-style:none;
-      display:flex;flex-direction:column;gap:4rem}
-    .work .caption{margin-top:.7rem;line-height:1.35}
-    .work .title{font-weight:600}
-    .work .meta{color:var(--dim);font-size:.9rem}
+      display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--gap)}
+    .work{display:flex;align-items:flex-start;margin-top:var(--dy,0);margin-left:var(--dx,0)}
     .work.hidden{display:none}
+    .thumb{flex:none;width:var(--w,var(--medium));max-width:calc(100vw - 2.5rem)}
+
+    /* The info: hidden until you hover over a picture. Then it opens next to it
+       (or below it, if there is no room on the right) and pushes the others aside. */
+    .caption{flex:none;overflow:hidden;opacity:0;line-height:1.35;
+      transition:width .35s ease,max-height .35s ease,opacity .3s ease}
+    .work:not(.below) .caption{width:0}
+    .work.open:not(.below) .caption{width:var(--info-width);opacity:1}
+    .work.below{flex-direction:column}
+    .work.below .caption{width:var(--w,var(--medium));max-width:calc(100vw - 2.5rem);max-height:0}
+    .work.below.open .caption{max-height:20rem;opacity:1}
+    .instant .caption{transition:none}
+    .caption-in{width:var(--info-width);padding-left:1.2rem}
+    .work.below .caption-in{width:auto;padding:.7rem 0 0}
+    .title{font-weight:600}
+    .meta{opacity:.75;font-size:.9rem}
 
     /* Films: player in 16:9 */
-    .player{width:100%;max-width:var(--film-width);aspect-ratio:16/9;background:#222}
+    .player{aspect-ratio:16/9;background:#222}
     .player iframe{width:100%;height:100%;border:0;display:block}
 
-    /* Music: vinyl cover. On hover the record slides out to the right. */
-    .vinyl{position:relative;display:block;width:var(--cover-size);max-width:70%;aspect-ratio:1}
+    /* Music: vinyl cover. On hover the record slides up out of the sleeve. */
+    .vinyl{position:relative;display:block;aspect-ratio:1}
     .vinyl .disc{position:absolute;inset:3%;border-radius:50%;transition:transform .5s ease;
       background:radial-gradient(circle,#ddd 0 14%,#111 15% 17%,#1b1b1b 18% 40%,#111 41% 43%,#1b1b1b 44% 70%,#111 71%)}
-    .vinyl:hover .disc,.vinyl:focus-visible .disc{transform:translateX(38%) rotate(40deg)}
+    .work.open .vinyl .disc,.vinyl:focus-visible .disc{transform:translateY(-30%) rotate(40deg)}
     .vinyl .sleeve{position:absolute;inset:0;background:#333 center/cover no-repeat;
-      display:grid;place-items:center;text-align:center;padding:1rem;color:var(--dim);font-size:.9rem}
+      display:grid;place-items:center;text-align:center;padding:1rem;color:#aaa;font-size:.9rem}
+    .thumb img{width:100%;display:block}
 
     /* Placeholder box when a link or cover is still missing */
-    .empty-media{display:grid;place-items:center;color:var(--dim);font-size:.9rem}
+    .empty-media{display:grid;place-items:center;text-align:center;padding:1rem;background:#333;color:#aaa;font-size:.9rem;aspect-ratio:4/3}
+    .player.empty-media{aspect-ratio:16/9}
+
+    /* Touch screens (no hover): the info is always shown below the picture */
+    .touch .work{flex-direction:column}
+    .touch .work .caption{width:var(--w,var(--medium));max-width:calc(100vw - 2.5rem);max-height:none;opacity:1}
+    .touch .work .caption-in{width:auto;padding:.7rem 0 0}
 
     /* Phones and narrow screens: name and menu go on top in one row */
     @media (max-width:700px){
       .side{position:static;width:auto;padding:1.5rem 1.25rem 0;display:flex;align-items:baseline;
         justify-content:space-between;gap:1rem;flex-wrap:wrap}
       .menu{position:static;transform:none;flex-direction:row;gap:1.1rem}
-      .works{margin-left:0;padding:2rem 1.25rem 4rem;gap:3rem}
-      .vinyl{max-width:80%}
+      .works{margin-left:0;padding:2rem 1.25rem 4rem;gap:2rem}
     }
     @media (prefers-reduced-motion:reduce){.vinyl .disc{transition:none}}
   </style>
@@ -134,7 +159,7 @@
 
   function media(w){
     if (w.kind === 'film'){
-      const box = el('div', 'player');
+      const box = el('div', 'player thumb');
       const src = embedURL(w.link);
       if (src){
         const f = document.createElement('iframe');
@@ -145,7 +170,7 @@
       return box;
     }
     if (w.kind === 'music'){
-      const a = w.link ? linkTo(el('a', 'vinyl'), w.link) : el('div', 'vinyl');
+      const a = w.link ? linkTo(el('a', 'vinyl thumb'), w.link) : el('div', 'vinyl thumb');
       if (w.link) a.setAttribute('aria-label', w.title + ' on Bandcamp');
       const sleeve = el('div', 'sleeve');
       if (w.cover) sleeve.style.backgroundImage = 'url("' + w.cover + '")';
@@ -153,26 +178,53 @@
       a.append(el('div', 'disc'), sleeve);
       return a;
     }
-    if (w.cover){   // other: optional picture, optional link
-      const img = el('img'); img.src = w.cover; img.alt = w.title; img.style.maxWidth = '100%'; img.style.maxHeight = '60vh';
-      return w.link ? linkTo(el('a'), w.link).appendChild(img).parentNode : img;
-    }
-    return null;
+    // other: picture (optional link). Without a picture: a grey box with the title.
+    const box = w.link ? linkTo(el('a', 'thumb'), w.link) : el('div', 'thumb');
+    if (w.cover){ const img = el('img'); img.src = w.cover; img.alt = w.title; box.appendChild(img); }
+    else { box.classList.add('empty-media'); box.textContent = w.title; }
+    return box;
   }
+
+  // Each work gets its own size and a small drop, always the same for the same title,
+  // so the page doesn't jump around on every visit. Order stays newest first.
+  const SIZES = ['--small', '--medium', '--large'];
+  function hash(s){ let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; }
 
   function item(w){
     const li = el('li', 'work');
     li.dataset.type = w.kind;
-    const m = media(w); if (m) li.appendChild(m);
-    const cap = el('div', 'caption');
-    // "other" without a picture: the title itself is the link
-    const title = (w.kind === 'other' && w.link && !w.cover) ? linkTo(el('a', 'title', w.title), w.link) : el('div', 'title', w.title);
-    // The small grey line: year · type · info. Items are separated by " · "
+    const h = hash(w.title + w.date);
+    li.style.setProperty('--w', 'var(' + SIZES[h % 3] + ')');
+    li.style.setProperty('--dy', 'calc(var(--scatter) * ' + ((h % 97) / 96).toFixed(2) + ')');
+    li.style.setProperty('--dx', (h % 5) * 0.6 + 'rem');
+    li.appendChild(media(w));
+    const cap = el('div', 'caption'), inner = el('div', 'caption-in');
+    // The info: title, then year · type · info (separated by " · ")
     const meta = [w.d.year, w.kind, w.info].filter(x => x).join(' · ');
-    cap.append(title, el('div', 'meta', meta));
-    li.appendChild(cap);
+    inner.append(el('div', 'title', w.title), el('div', 'meta', meta));
+    cap.appendChild(inner); li.appendChild(cap);
+    // Hover: open the info. If there is no room on the right, it opens below instead.
+    let timer;
+    li.addEventListener('mouseenter', () => {
+      clearTimeout(timer);
+      if (!li.classList.contains('open')){
+        // close any other open work at once, so we measure the real free space
+        list.classList.add('instant');
+        list.querySelectorAll('.work.open').forEach(o => o.classList.remove('open'));
+        li.classList.remove('below');
+        const room = list.getBoundingClientRect().right - 48 - li.getBoundingClientRect().right;
+        li.classList.toggle('below', room < cap.firstChild.offsetWidth + 40);
+        list.offsetWidth; list.classList.remove('instant');
+      }
+      li.classList.add('open');
+    });
+    li.addEventListener('mouseleave', () => { timer = setTimeout(() => li.classList.remove('open'), 150); });
     return li;
   }
+
+  // Touch screens have no hover: show all info below the pictures instead.
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); });
+  if (matchMedia('(hover:none) and (pointer:coarse)').matches) document.body.classList.add('touch');
 
   fetch('works.csv', {cache: 'no-cache'})
     .then(r => r.ok ? r.text() : Promise.reject())
