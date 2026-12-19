@@ -55,7 +55,8 @@
     .menu button.on{text-decoration-color:currentColor}                                /* underline = selected */
 
     /* The two buttons above the works: cluster | chrono */
-    .views{margin:0 0 0 var(--side-width);padding:2rem 3rem 0;display:flex;gap:1.4rem}
+    /* centred over the works (so right above the newest one) */
+    .views{margin:0 0 0 var(--side-width);padding:2rem 3rem 1rem;display:flex;justify-content:center;gap:1.4rem}
     .views button{all:unset;cursor:pointer;font-size:var(--menu-size);letter-spacing:.08em;color:var(--menu-color);
       text-underline-offset:.3em;text-decoration:underline transparent;transition:text-decoration-color .2s}
     .views button:hover,.views button:focus-visible,.views button.on{text-decoration-color:currentColor}
@@ -132,7 +133,7 @@
         justify-content:space-between;gap:1rem;flex-wrap:wrap}
       .menu{flex-direction:row;flex-wrap:wrap;gap:.4rem 1.1rem}
       .works{margin-left:0;padding:2rem 1.25rem 4rem}
-      .views{margin-left:0;padding:1.5rem 1.25rem 0}
+      .views{margin-left:0;padding:1.5rem 1.25rem 1rem}
       .chrono{margin-left:0;padding:1.5rem 1.25rem 4rem}
       .chrono li{grid-template-columns:3.5rem minmax(0,1fr);gap:.2rem 1rem}
       .chrono .c-kind,.chrono .c-info{grid-column:2}
