@@ -19,11 +19,14 @@
                                                     a fixed size like 2rem also works */
       --menu-size:   1.1rem;    /* size of the menu words */
       --side-width:  20vw;      /* width of the left column (1/5 of the screen) */
-      --small:       220px;     /* width of a small picture / player */
-      --medium:      300px;     /* width of a medium picture / player */
-      --large:       400px;     /* width of a large picture / player */
-      --scatter:     5rem;      /* how far pictures may drop down (0 = all in straight rows) */
-      --gap:         2.5rem;    /* space between the pictures */
+      --medium:      300px;     /* width of the smaller pictures / players */
+      --large:       360px;     /* width of the bigger pictures / players */
+      --across:      3;         /* about how many pictures side by side. Sizes adapt to the window
+                                   so that this many fit (on a normal laptop the sizes above are used) */
+      --gap:         2.5rem;    /* smallest space between pictures */
+      --loose:       2.5rem;    /* extra uneven space between pictures (0 = packed tight) */
+      --chaos:       1;         /* how wild the arrangement is: 0 = calm, 1 = loose, 2 = very wild */
+      --line-color:  #000;      /* colour of the lines between the works in the chrono list */
       --info-width:  15rem;     /* width of the info that opens next to a picture */
       --move-time:   550ms;     /* how long the pictures take to glide aside (0ms = jump) */
     }
@@ -49,25 +52,44 @@
     .menu button:hover,.menu button:focus-visible{text-decoration-color:currentColor}  /* underline on hover */
     .menu button.on{text-decoration-color:currentColor}                                /* underline = selected */
 
-    /* Right part: the works, newest first, read like a text: left to right, then the next row.
-       Each picture gets its own size and drops down a little, so the rows look loose. */
-    .works{margin:0 0 0 var(--side-width);padding:2rem 3rem 6rem;list-style:none;
-      display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--gap)}
-    .work{display:flex;align-items:flex-start;margin-top:var(--dy,0);margin-left:var(--dx,0)}
-    .work.hidden{display:none}
-    .thumb{flex:none;width:var(--w,var(--medium));max-width:calc(100vw - 2.5rem)}
+    /* The two buttons above the works: cluster | chrono */
+    .views{margin:0 0 0 var(--side-width);padding:2rem 3rem 0;display:flex;gap:1.4rem}
+    .views button{all:unset;cursor:pointer;font-size:var(--menu-size);letter-spacing:.08em;color:var(--menu-color);
+      text-underline-offset:.3em;text-decoration:underline transparent;transition:text-decoration-color .2s}
+    .views button:hover,.views button:focus-visible,.views button.on{text-decoration-color:currentColor}
+    body.chrono-view .works{display:none}
+    body:not(.chrono-view) .chrono{display:none}
 
-    /* The info: hidden until you hover over a picture. Then it opens next to it
-       (or below it, if there is no room on the right) and pushes the others aside. */
-    .caption{flex:none;overflow:hidden;opacity:0;line-height:1.35;transition:opacity .3s ease}
-    .work.open .caption{transition:opacity .35s ease calc(var(--move-time) * .5)}  /* text fades in once there is room */
-    .work:not(.below) .caption{width:0}
-    .work.open:not(.below) .caption{width:var(--info-width);opacity:1}
-    .work.below{flex-direction:column}
-    .work.below .caption{width:var(--w,var(--medium));max-width:calc(100vw - 2.5rem);max-height:0}
-    .work.below.open .caption{max-height:20rem;opacity:1}
-    .caption-in{width:var(--info-width);padding-left:1.2rem}
-    .work.below .caption-in{width:auto;padding:.7rem 0 0}
+    /* Chrono: all works as a plain list, newest first, no pictures, black lines in between */
+    .chrono{margin:0 0 0 var(--side-width);padding:2rem 3rem 6rem;list-style:none}
+    .chrono li{display:grid;grid-template-columns:5rem minmax(0,1fr) 10rem minmax(0,1fr);gap:1.5rem;
+      align-items:baseline;padding:.9rem 0;border-top:1px solid var(--line-color)}
+    .chrono li:last-of-type{border-bottom:1px solid var(--line-color)}
+    .chrono li.hidden{display:none}
+    .chrono .c-title{font-weight:600}
+    .chrono a.c-title{text-decoration:none}
+    .chrono a.c-title:hover{text-decoration:underline}
+    .chrono .c-kind,.chrono .c-info{opacity:.75;font-size:.9rem}
+
+    /* Right part: the works, laid like cobblestones. The newest sits at the top, older ones follow
+       further and further down. Positions are worked out by the script. */
+    .works{position:relative;margin:0 0 0 var(--side-width);padding:2rem 3rem 6rem;list-style:none;overflow-x:clip}
+    .work{position:absolute;left:0;top:0;transform:translate(var(--x,0),var(--y,0));
+      transition:transform var(--move-time) cubic-bezier(.25,.8,.25,1)}
+    .works.instant .work{transition:none}
+    .work.hidden{display:none}
+    .thumb{width:var(--w,var(--medium))}
+
+    /* The info: hidden until you hover over a picture. Then it opens next to it (right, or left
+       if there is no room on the right, or below) and the other pictures move out of the way. */
+    .caption{position:absolute;top:0;left:100%;width:var(--info-width);opacity:0;pointer-events:none;
+      line-height:1.35;transition:opacity .25s ease}
+    .work.open .caption{opacity:1;pointer-events:auto;transition:opacity .35s ease calc(var(--move-time) * .5)}
+    .caption-in{padding-left:1.2rem}
+    .work.left .caption{left:auto;right:100%;text-align:right}
+    .work.left .caption-in{padding:0 1.2rem 0 0}
+    .work.below .caption{top:100%;left:0;width:100%}
+    .work.below .caption-in{padding:.7rem 0 0}
     .title{font-weight:600}
     .meta{opacity:.75;font-size:.9rem}
 
@@ -97,19 +119,21 @@
     .player.empty-media{aspect-ratio:16/9}
 
     /* Touch screens (no hover): the info is always shown below the picture */
-    .touch .work{flex-direction:column}
-    .touch .work .caption{width:var(--w,var(--medium));max-width:calc(100vw - 2.5rem);max-height:none;opacity:1}
-    .touch .work .caption-in{width:auto;padding:.7rem 0 0}
+    .touch .work .caption{position:static;width:var(--w,var(--medium));opacity:1;text-align:left}
+    .touch .work .caption-in{padding:.7rem 0 0}
 
     /* Phones and narrow screens: name and menu go on top in one row */
     @media (max-width:700px){
       .side{position:static;width:auto;padding:1.5rem 1.25rem 0;display:flex;align-items:flex-end;
         justify-content:space-between;gap:1rem;flex-wrap:wrap}
       .menu{flex-direction:row;flex-wrap:wrap;gap:.4rem 1.1rem}
-      .works{margin-left:0;padding:2rem 1.25rem 4rem;gap:2rem}
-      .work{margin-left:0}                       /* no sideways shift on phones, so nothing sticks out */
+      .works{margin-left:0;padding:2rem 1.25rem 4rem}
+      .views{margin-left:0;padding:1.5rem 1.25rem 0}
+      .chrono{margin-left:0;padding:1.5rem 1.25rem 4rem}
+      .chrono li{grid-template-columns:3.5rem minmax(0,1fr);gap:.2rem 1rem}
+      .chrono .c-kind,.chrono .c-info{grid-column:2}
     }
-    @media (prefers-reduced-motion:reduce){.vinyl .disc{transition:none}}
+    @media (prefers-reduced-motion:reduce){.vinyl .disc,.work{transition:none}}
   </style>
 </head>
 <body>
@@ -126,7 +150,13 @@
       <li><button data-type="other">other</button></li>
     </ul>
   </nav>
+  <!-- The two ways to look at the works. The word between > and < is what visitors see. -->
+  <div class="views">
+    <button data-view="cluster" class="on">cluster</button>
+    <button data-view="chrono">chrono</button>
+  </div>
   <ol class="works" id="works"><li>Loading…</li></ol>
+  <ol class="chrono" id="chrono"></ol>
 
   <script>
   // The works come from works.csv (columns: date,type,title,link,cover,info).
@@ -223,19 +253,17 @@
     return box;
   }
 
-  // Each work gets its own size and a small drop, always the same for the same title,
-  // so the page doesn't jump around on every visit. Order stays newest first.
-  const SIZES = ['--small', '--medium', '--large'];
+  // Each work gets its size (medium or large) and its own little irregularity from its title and date,
+  // so the arrangement is the same on every visit.
   function hash(s){ let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; }
 
   function item(w){
     const li = el('li', 'work');
     li.dataset.type = w.kind;
     const h = hash(w.title + w.date);
-    li.style.setProperty('--w', 'var(' + SIZES[h % 3] + ')');
-    li.style.setProperty('--dy', 'calc(var(--scatter) * ' + ((h % 97) / 96).toFixed(2) + ')');
-    li.style.setProperty('--dx', (h % 5) * 0.6 + 'rem');
-    li.appendChild(media(w));
+    li.dataset.big = h % 2; li.dataset.seed = h;
+    const m = media(w); li.appendChild(m);
+    m.querySelectorAll('img').forEach(i => i.addEventListener('load', () => { if (!m.classList.contains('video')) relayout(); }));
     const cap = el('div', 'caption'), inner = el('div', 'caption-in');
     // The info: title, then year · kind (the menu word) · info (separated by " · ")
     const btn = document.querySelector('.menu button[data-type="' + w.kind + '"]');
@@ -243,54 +271,180 @@
     inner.append(el('div', 'title', w.title), el('div', 'meta', meta));
     cap.appendChild(inner); li.appendChild(cap);
     // Hover: open the info. If there is no room on the right, it opens below instead.
-    li.addEventListener('mouseenter', () => { clearTimeout(closeTimer); wanted = li; if (!moving) openWork(li); });
+    li.addEventListener('mouseenter', () => { if (touch()) return; clearTimeout(closeTimer); wanted = li; if (!moving) openWork(li); });
     li.addEventListener('mouseleave', () => {
       if (wanted === li) wanted = null;
-      closeTimer = setTimeout(() => { if (!moving && !wanted) glide(() => li.classList.remove('open')); }, 150);
+      closeTimer = setTimeout(() => { if (!moving && !wanted) closeAll(); }, 150);
     });
     return li;
   }
 
-  // Smooth movement: remember where every picture is, make the change, then let each
-  // picture glide from its old place to its new one (instead of jumping).
-  let moving = false, wanted = null, closeTimer;
-  function glide(change){
-    const items = [...list.querySelectorAll('.work:not(.hidden)')];
-    const before = items.map(i => i.getBoundingClientRect());     // where they are now (also mid-glide)
-    items.forEach(i => i.getAnimations().forEach(a => a.cancel()));
-    change();
-    const time = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--move-time')) || 0;
-    if (!time || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    moving = true;
-    items.forEach((i, n) => {
-      const a = before[n], b = i.getBoundingClientRect();
-      const dx = a.left - b.left, dy = a.top - b.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      i.animate([{transform: 'translate(' + dx + 'px,' + dy + 'px)'}, {transform: 'none'}],
-        {duration: time, easing: 'cubic-bezier(.25,.8,.25,1)'});
+  // ===== Cobblestone layout =====
+  // The newest work sits at the top. Every next (older) work is put in the highest free spot,
+  // touching the stones already laid, so the works run from top to bottom, newest to oldest.
+  // Uneven sizes and gaps keep the pattern loose like cobblestones, without straight rows.
+  const touch = () => document.body.classList.contains('touch');
+  const visible = () => [...list.querySelectorAll('.work:not(.hidden)')];
+  function px(name){                      // reads a size from LEO STYLE in pixels
+    const t = el('div'); t.style.cssText = 'position:absolute;visibility:hidden;width:var(' + name + ')';
+    list.appendChild(t); const v = t.getBoundingClientRect().width; t.remove(); return v;
+  }
+  function num(name){ return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0; }
+  function rnd(seed, k){ const x = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }
+
+  let area = 0, gap = 0, base = new Map(), openLi = null, moving = false, wanted = null, closeTimer;
+
+  function overlap(a, b, g){
+    return a.x < b.x + b.w + g && a.x + a.w + g > b.x && a.y < b.y + b.h + g && a.y + a.h + g > b.y;
+  }
+
+  function layout(){
+    const items = visible();
+    const cs = getComputedStyle(list);
+    area = list.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    gap = px('--gap');
+    const loose = px('--loose'), med = px('--medium'), big = px('--large');
+    const across = Math.max(1, Math.min(num('--across') || 3, Math.floor(area / 230)));
+    const chaos = across === 1 ? 0 : num('--chaos');   // phones: always calm, one below the other
+    // Sizes adapt so that about "across" pictures fit side by side, leaving a little room to wiggle
+    // (that room is what keeps the stones from lining up in straight columns).
+    const scale = Math.min(1.6, area * .9 / (across * (med + big) / 2 + (across - 1) * gap));
+    openLi = null;
+    items.forEach(li => {
+      li.classList.remove('open', 'left', 'below');
+      // with chaos, every picture also gets its own size, a bit smaller or bigger
+      const own = 1 + chaos * .3 * (rnd(+li.dataset.seed, 7) - .5);
+      li.style.setProperty('--w', Math.round(Math.min(area, (li.dataset.big === '1' ? big : med) * scale * own)) + 'px');
     });
+    const sizes = items.map(li => ({w: li.offsetWidth, h: li.offsetHeight}));
+    const placed = [];
+    let reached = 0;                                  // how far down the older works have got
+    items.forEach((li, i) => {
+      const r = sizes[i], seed = +li.dataset.seed;
+      const g = gap + loose * rnd(seed, 1);           // each stone keeps its own bit of extra space
+      // each stone gets its own sideways shift, so the stones don't stack up in straight columns
+      const shift = (rnd(seed, 5) - .5) * gap * (2.5 + 4 * chaos);
+      // each stone may sit a little lower than the top, so the first row is not a straight line either
+      const floor = across === 1 ? 0 : loose * (1.5 + 2 * chaos) * rnd(seed, 6);
+      // an older work may tuck in a little higher than the one before, but never jump far back up
+      const minY = Math.max(0, reached - r.h * (.6 + .3 * chaos));
+      let best = null, bestScore = Infinity;
+      const tryAt = (x, y, k, sideways) => {
+        x = Math.max(0, Math.min(area - r.w, x + (sideways ? shift : 0))); y = Math.max(floor, minY, y);
+        const c = {x, y, w: r.w, h: r.h};
+        for (const q of placed) if (overlap(c, q, g)) return;
+        // the higher the better; among spots at about the same height, the one more to the left
+        const score = y + x * .15 + gap * (.6 + 2.5 * chaos) * rnd(seed, k);
+        if (score < bestScore) { bestScore = score; best = c; }
+      };
+      if (!placed.length) tryAt((rnd(seed, 2) - .5) * gap, 0, 0);
+      let k = 3;
+      for (const p of placed) {
+        // spots right / left of a stone, at several heights; and above / below, at several sideways shifts
+        for (const f of [0, 1, .5, -.3, 1.3]) {
+          const y = p.y + (p.h - r.h) * Math.min(Math.max(f, 0), 1) + (f < 0 ? f * r.h : f > 1 ? (f - 1) * p.h : 0);
+          tryAt(p.x + p.w + g, y, k++); tryAt(p.x - g - r.w, y, k++);
+          const x = p.x + (p.w - r.w) * Math.min(Math.max(f, 0), 1) + (f < 0 ? f * r.w : f > 1 ? (f - 1) * p.w : 0);
+          tryAt(x, p.y + p.h + g, k++, true); tryAt(x, p.y - g - r.h, k++, true);
+        }
+      }
+      if (!best) {                                    // fallback: below everything
+        const bottom = Math.max(0, ...placed.map(q => q.y + q.h));
+        best = {x: Math.max(0, (area - r.w) / 2), y: bottom + g, w: r.w, h: r.h};
+      }
+      // Then let the stone settle: nudge it upwards until it touches another (or its own top line).
+      const fits = c => c.y >= Math.max(floor, minY) && !placed.some(q => overlap(c, q, g));
+      for (let step = 0; step < 150; step++) {
+        const next = {...best, y: best.y - 4};
+        if (!fits(next)) break;
+        best = next;
+      }
+      reached = Math.max(reached, best.y);
+      placed.push(best); base.set(li, best);
+    });
+    place(items, placed);
+  }
+
+  // Moves every work to its spot (they glide there) and makes the page tall enough.
+  function place(items, rects){
+    items.forEach((li, i) => { li.style.setProperty('--x', rects[i].x + 'px'); li.style.setProperty('--y', rects[i].y + 'px'); });
+    const cs = getComputedStyle(list);
+    const bottom = Math.max(0, ...rects.map(r => r.y + r.h));
+    list.style.height = (bottom + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)) + 'px';
+    const time = num('--move-time');
+    if (!time || list.classList.contains('instant')) return;
+    moving = true; clearTimeout(place.t);
     // While pictures glide, the mouse may pass over others: wait, then open the one under the mouse.
-    setTimeout(() => {
+    place.t = setTimeout(() => {
       moving = false;
-      if (wanted && wanted.matches(':hover')) { if (!wanted.classList.contains('open')) openWork(wanted); }
-      else { wanted = null; const o = list.querySelector('.work.open'); if (o && !o.matches(':hover')) glide(() => o.classList.remove('open')); }
+      if (wanted && wanted.matches(':hover')) openWork(wanted);
+      else { wanted = null; if (openLi && !openLi.matches(':hover')) closeAll(); }
     }, time);
   }
 
-  // Open one work's info (closing any other). If there is no room on the right, it opens below.
-  function openWork(li){
-    if (li.classList.contains('open')) return;
-    glide(() => {
-      list.querySelectorAll('.work.open').forEach(o => o.classList.remove('open'));
-      li.classList.remove('below');
-      const room = list.getBoundingClientRect().right - 48 - li.getBoundingClientRect().right;
-      li.classList.toggle('below', room < li.querySelector('.caption-in').offsetWidth + 40);
-      li.classList.add('open');
-    });
+  // Pushes the other stones out of the way of the open one (and of each other), as little as possible.
+  function makeRoom(rects, fixed){
+    const f = rects[fixed], fc = {x: f.x + f.w / 2, y: f.y + f.h / 2};
+    const far = r => Math.hypot(r.x + r.w / 2 - fc.x, r.y + r.h / 2 - fc.y);
+    for (let round = 0; round < 80; round++) {
+      let moved = false;
+      for (let a = 0; a < rects.length; a++) for (let b = a + 1; b < rects.length; b++) {
+        if (!overlap(rects[a], rects[b], gap)) continue;
+        let m = a, o = b;
+        if (a === fixed || (b !== fixed && far(rects[b]) > far(rects[a]))) { m = b; o = a; }
+        const M = rects[m], O = rects[o];
+        const away = {x: M.x + M.w / 2 - (O.x + O.w / 2), y: M.y + M.h / 2 - (O.y + O.h / 2)};
+        const options = [
+          {dx: O.x + O.w + gap - M.x, dy: 0}, {dx: O.x - gap - M.w - M.x, dy: 0},
+          {dx: 0, dy: O.y + O.h + gap - M.y}, {dx: 0, dy: O.y - gap - M.h - M.y}
+        ].filter(d => M.x + d.dx >= 0 && M.x + d.dx + M.w <= area && M.y + d.dy >= 0)
+         .map(d => ({...d, cost: Math.abs(d.dx) + Math.abs(d.dy) + ((d.dx * away.x + d.dy * away.y) < 0 ? 400 : 0)}))
+         .sort((p, q) => p.cost - q.cost);
+        const d = options[0] || {dx: 0, dy: O.y + O.h + gap - M.y};
+        M.x += d.dx; M.y += d.dy; moved = true;
+      }
+      if (!moved) break;
+    }
   }
 
+  // Open one work's info: right of the picture if there is room, else left, else below.
+  function openWork(li){
+    if (li === openLi || !base.has(li)) return;
+    const items = visible();
+    items.forEach(o => o.classList.remove('open', 'left', 'below'));
+    const b = base.get(li), cap = li.querySelector('.caption');
+    const capW = cap.offsetWidth;
+    const side = b.x + b.w + capW <= area ? '' : (b.x - capW >= 0 ? 'left' : 'below');
+    if (side) li.classList.add(side);
+    li.classList.add('open');
+    const capH = cap.offsetHeight;
+    const R = side === 'below' ? {x: b.x, y: b.y, w: b.w, h: b.h + capH}
+            : {x: side ? b.x - capW : b.x, y: b.y, w: b.w + capW, h: Math.max(b.h, capH)};
+    const rects = items.map(o => o === li ? R : {...base.get(o)});
+    makeRoom(rects, items.indexOf(li));
+    rects[items.indexOf(li)] = b;                   // the open picture itself stays where it is
+    openLi = li;
+    place(items, rects);
+  }
+
+  function closeAll(){
+    if (!openLi) return;
+    const items = visible();
+    items.forEach(o => o.classList.remove('open', 'left', 'below'));
+    openLi = null;
+    place(items, items.map(o => base.get(o)));
+  }
+
+  // Lay everything out again, without gliding (first load, new pictures, window resized).
+  function relayout(){
+    if (view !== 'cluster') return;                 // nothing to lay out while the chrono list is shown
+    list.classList.add('instant'); layout(); list.offsetWidth; list.classList.remove('instant');
+  }
+  let resizeTimer;
+  addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(relayout, 150); });
+
   // Touch screens have no hover: show all info below the pictures instead.
-  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); });
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch()) { document.body.classList.add('touch'); relayout(); } });
   if (matchMedia('(hover:none) and (pointer:coarse)').matches) document.body.classList.add('touch');
 
   fetch('works.csv', {cache: 'no-cache'})
@@ -309,26 +463,59 @@
         .sort((a, b) => b.d.key.localeCompare(a.d.key));   // newest first
       list.textContent = '';
       for (const w of works) list.appendChild(item(w));
-      applyFilter();
+      for (const w of works) chrono.appendChild(row(w));
+      applyFilter(true);
     })
     .catch(() => { list.textContent = 'Nothing here yet.'; });
+
+  // Chrono: one line per work: year | title (clickable if there is a link) | kind | info
+  const chrono = document.getElementById('chrono');
+  function row(w){
+    const li = el('li'); li.dataset.type = w.kind;
+    const btn = document.querySelector('.menu button[data-type="' + w.kind + '"]');
+    const title = w.link ? linkTo(el('a', 'c-title', w.title), w.link) : el('span', 'c-title', w.title);
+    li.append(el('span', 'c-year', w.d.year), title, el('span', 'c-kind', btn ? btn.textContent : w.kind), el('span', 'c-info', w.info));
+    return li;
+  }
+
+  // cluster | chrono switch. Remembered in the address: leo.haasmartin.com/#chrono (or #music-chrono).
+  let view = 'cluster';
+  const views = document.querySelectorAll('.views button');
+  function showView(){
+    views.forEach(b => b.classList.toggle('on', b.dataset.view === view));
+    document.body.classList.toggle('chrono-view', view === 'chrono');
+  }
+  views.forEach(b => b.addEventListener('click', () => {
+    if (view === b.dataset.view) return;
+    view = b.dataset.view; showView(); saveHash();
+    if (view === 'cluster') relayout();
+  }));
+  function saveHash(){
+    const h = [current, view === 'chrono' ? 'chrono' : ''].filter(x => x).join('-');
+    history.replaceState(null, '', h ? '#' + h : location.pathname);
+  }
 
   // Menu: everything is shown at first. Clicking film/music/other shows only that kind.
   // Clicking the selected word again shows everything again.
   let current = '';
   const buttons = document.querySelectorAll('.menu button');
-  function applyFilter(){
+  function applyFilter(first){
     buttons.forEach(b => b.classList.toggle('on', b.dataset.type === current));
-    document.querySelectorAll('.work').forEach(w => w.classList.toggle('hidden', !!current && w.dataset.type !== current));
+    document.querySelectorAll('.work, .chrono li').forEach(w => w.classList.toggle('hidden', !!current && w.dataset.type !== current));
+    if (view !== 'cluster') return;
+    if (first) relayout(); else layout();
   }
   buttons.forEach(b => b.addEventListener('click', () => {
     current = current === b.dataset.type ? '' : b.dataset.type;
-    history.replaceState(null, '', current ? '#' + current : location.pathname);
+    saveHash();
     applyFilter(); window.scrollTo(0, 0);
   }));
   // A link like leo.haasmartin.com/#music opens with that filter already on.
-  if ([...buttons].some(b => b.dataset.type === location.hash.slice(1))) current = location.hash.slice(1);
-  applyFilter();
+  const parts = location.hash.slice(1).split('-');
+  if (parts.includes('chrono')) view = 'chrono';
+  if ([...buttons].some(b => b.dataset.type === parts[0])) current = parts[0];
+  showView();
+  applyFilter(true);
   </script>
 </body>
 </html>
