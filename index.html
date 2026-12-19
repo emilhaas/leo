@@ -67,6 +67,14 @@
     /* Films: player in 16:9 */
     .player{aspect-ratio:16/9;background:#222}
     .player iframe{width:100%;height:100%;border:0;display:block}
+    .video{all:unset;box-sizing:border-box;position:relative;display:block;cursor:pointer;
+      width:var(--w,var(--medium));max-width:calc(100vw - 2.5rem);flex:none;
+      aspect-ratio:16/9;background:#222;overflow:hidden}
+    .video img{width:100%;height:100%;object-fit:cover;display:block}   /* crops YouTube's black bars */
+    .video .play{position:absolute;left:50%;top:50%;width:0;height:0;transform:translate(-35%,-50%);
+      border-style:solid;border-width:14px 0 14px 24px;border-color:transparent transparent transparent rgba(255,255,255,.9);
+      filter:drop-shadow(0 0 6px rgba(0,0,0,.6));opacity:.85;transition:opacity .2s}
+    .video:hover .play,.video:focus-visible .play{opacity:1}
 
     /* Music: vinyl cover. On hover the record slides up out of the sleeve. */
     .vinyl{position:relative;display:block;aspect-ratio:1}
@@ -117,8 +125,9 @@
   // date:  a year (2024) or a full date (14.11.2024). Newest goes on top.
   // type:  film, music, other, or any kind you add to the menu (this is what the menu filters by).
   //        film = video player, music = vinyl cover, every other kind = picture from the cover column.
-  // link:  film = YouTube or Vimeo link (normal link from the address bar is fine),
-  //        music = Bandcamp link, other = any link (or empty).
+  // link:  YouTube or Vimeo link (normal link from the address bar or the Share button is fine):
+  //        shows the video's thumbnail, any kind. music = Bandcamp link. Never shown as text;
+  //        if it lands in another column by mistake, the page still finds it.
   // cover: music: image file in the repo (e.g. covers/record.jpg) or an image web address.
   //        other: optional picture.
   // info:  optional small line under the title.
@@ -139,7 +148,7 @@
       cells.push(cur.trim()); rows.push(cells);
     }
     const head = rows.shift().map(h => h.toLowerCase());
-    return rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] || ''])));
+    return rows.map(r => ({...Object.fromEntries(head.map((h, i) => [h, r[i] || ''])), cells: r}));
   }
 
   // Reads 2024, 2024-11-14, 14.11.2024, 14-11-2024 or 14/11/2024. Unreadable dates go to the bottom.
@@ -162,16 +171,32 @@
   function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function linkTo(a, href){ a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
 
+  // Video (any kind with a YouTube or Vimeo link): shows the video's thumbnail with a play sign.
+  // Clicking it starts the player right there. The link itself is never shown.
+  function video(w, src){
+    const box = el('button', 'player thumb video');
+    box.setAttribute('aria-label', 'Play ' + w.title);
+    const img = el('img'); img.alt = ''; img.loading = 'lazy';
+    if (w.cover) img.src = w.cover;                       // own picture in the cover column wins
+    else if (src.includes('youtube')) img.src = 'https://i.ytimg.com/vi/' + src.split('/embed/')[1] + '/hqdefault.jpg';
+    else fetch('https://vimeo.com/api/oembed.json?width=640&url=' + encodeURIComponent(w.link))
+      .then(r => r.json()).then(d => { img.src = d.thumbnail_url; }).catch(() => {});
+    box.append(img, el('span', 'play'));
+    box.addEventListener('click', () => {
+      const f = document.createElement('iframe');
+      f.src = src + (src.includes('?') ? '&' : '?') + 'autoplay=1'; f.title = w.title;
+      f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true;
+      const div = el('div', 'player thumb'); div.appendChild(f); box.replaceWith(div);
+    });
+    return box;
+  }
+
   function media(w){
+    const src = embedURL(w.link);
+    if (src) return video(w, src);
     if (w.kind === 'film'){
-      const box = el('div', 'player thumb');
-      const src = embedURL(w.link);
-      if (src){
-        const f = document.createElement('iframe');
-        f.src = src; f.title = w.title; f.loading = 'lazy';
-        f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true;
-        box.appendChild(f);
-      } else { box.classList.add('empty-media'); box.textContent = 'YouTube or Vimeo link goes here'; }
+      const box = el('div', 'player thumb empty-media');
+      box.textContent = 'YouTube or Vimeo link goes here';
       return box;
     }
     if (w.kind === 'music'){
@@ -204,8 +229,9 @@
     li.style.setProperty('--dx', (h % 5) * 0.6 + 'rem');
     li.appendChild(media(w));
     const cap = el('div', 'caption'), inner = el('div', 'caption-in');
-    // The info: title, then year · type · info (separated by " · ")
-    const meta = [w.d.year, w.kind, w.info].filter(x => x).join(' · ');
+    // The info: title, then year · kind (the menu word) · info (separated by " · ")
+    const btn = document.querySelector('.menu button[data-type="' + w.kind + '"]');
+    const meta = [w.d.year, btn ? btn.textContent : w.kind, w.info].filter(x => x).join(' · ');
     inner.append(el('div', 'title', w.title), el('div', 'meta', meta));
     cap.appendChild(inner); li.appendChild(cap);
     // Hover: open the info. If there is no room on the right, it opens below instead.
@@ -264,7 +290,14 @@
     .then(text => {
       const works = parseCSV(text)
         .filter(w => w.title || w.link)
-        .map(w => ({...w, kind: (w.type || 'other').toLowerCase(), d: readDate(w.date || '')}))
+        .map(w => {
+          // If the link was typed into another column (or an extra one), find it there.
+          const url = /https?:\/\/\S+/;
+          if (!url.test(w.link)) w.link = (w.cells.find(c => url.test(c) && c !== w.cover) || '').match(url)?.[0] || '';
+          // Web addresses never show in the info line.
+          w.info = (w.info || '').replace(/https?:\/\/\S+/g, '').trim();
+          return {...w, kind: (w.type || 'other').toLowerCase(), d: readDate(w.date || '')};
+        })
         .sort((a, b) => b.d.key.localeCompare(a.d.key));   // newest first
       list.textContent = '';
       for (const w of works) list.appendChild(item(w));
