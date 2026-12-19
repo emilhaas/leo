@@ -23,8 +23,10 @@
       --large:       360px;     /* width of the bigger pictures / players */
       --across:      3;         /* about how many pictures side by side. Sizes adapt to the window
                                    so that this many fit (on a normal laptop the sizes above are used) */
-      --gap:         1.25rem;   /* smallest space between pictures */
-      --loose:       1.5rem;    /* extra uneven space between pictures (0 = packed tight) */
+      --gap:         .6rem;     /* smallest space between pictures */
+      --loose:       .75rem;    /* extra uneven space between pictures (0 = packed tight) */
+      --thumb-size:  1.2;       /* size of the videos and pictures (1 = as before, 1.2 = 20% bigger).
+                                   Music covers keep their size */
       --chaos:       1;         /* how wild the arrangement is: 0 = calm, 1 = loose, 2 = very wild */
       --line-color:  #000;      /* colour of the lines between the works in the chrono list */
       --info-width:  15rem;     /* width of the info that opens next to a picture */
@@ -47,7 +49,7 @@
     .menu{position:static;
       list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.8rem}
     .menu button{all:unset;cursor:pointer;font-size:var(--menu-size);letter-spacing:.08em;
-      text-transform:lowercase;color:var(--menu-color);text-underline-offset:.3em;
+      color:var(--menu-color);text-underline-offset:.3em;
       text-decoration:underline transparent;transition:text-decoration-color .2s}
     .menu button:hover,.menu button:focus-visible{text-decoration-color:currentColor}  /* underline on hover */
     .menu button.on{text-decoration-color:currentColor}                                /* underline = selected */
@@ -315,13 +317,18 @@
     const chaos = across === 1 ? 0 : num('--chaos');   // phones: always calm, one below the other
     // Sizes adapt so that about "across" pictures fit side by side, leaving a little room to wiggle
     // (that room is what keeps the stones from lining up in straight columns).
-    const scale = Math.min(1.6, area * .8 / (across * (med + big) / 2 + (across - 1) * gap));
+    // --thumb-size makes everything but the music covers bigger, as far as three still fit side by side
+    const boost = Math.max(.5, num('--thumb-size') || 1);
+    const fill = Math.min(.97, .8 * boost);
+    const scale = Math.min(1.6 * boost, area * fill / (across * (med + big) / 2 + (across - 1) * gap));
+    const musicScale = scale * .8 / fill;            // music covers: same size as before
     openLi = null;
     items.forEach(li => {
       li.classList.remove('open', 'left', 'below');
       // with chaos, every picture also gets its own size, a bit smaller or bigger
       const own = 1 + chaos * .3 * (rnd(+li.dataset.seed, 7) - .5);
-      li.style.setProperty('--w', Math.round(Math.min(area, (li.dataset.big === '1' ? big : med) * scale * own)) + 'px');
+      const sc = li.dataset.type === 'music' ? musicScale : scale;
+      li.style.setProperty('--w', Math.round(Math.min(area, (li.dataset.big === '1' ? big : med) * sc * own)) + 'px');
     });
     const sizes = items.map(li => ({w: li.offsetWidth, h: li.offsetHeight}));
     const placed = [];
@@ -403,15 +410,19 @@
       for (const size of plan) {
         const cols = size === 1 ? ['C'] : size === 2 ? (n === 3 ? ['HL', 'HR'] : ['L', 'R']) : ['L', 'C', 'R'];
         // drops for each work in this row; never steadily increasing left to right
-        const drop = cols.map((c, k) => rnd(+items[i + k].dataset.seed, 13) * avgH * .45 * wob);
+        const drop = cols.map((c, k) => rnd(+items[i + k].dataset.seed, 13) * avgH * .25 * wob);
         if (drop.length === 3 && drop[0] < drop[1] && drop[1] < drop[2])
           rnd(+items[i].dataset.seed, 14) < .5 ? drop.reverse() : ([drop[1], drop[2]] = [drop[2], drop[1]]);
         if (drop.length === 2 && drop[0] < drop[1] && rnd(+items[i].dataset.seed, 14) < .5) drop.reverse();
         // the row starts around the middle of where the columns end, so shorter columns get filled up
-        const bots = cols.map(bot), rowTop = bots.reduce((a, b) => a + b, 0) / bots.length - avgH * .1 + gap;
+        const bots = cols.map(bot), rowTop = Math.min(...bots) + gap;
         cols.forEach((col, k) => {
-          const y = Math.max(bot(col) + gap, rowTop + drop[k]);
-          note(col, put(i, xAt(i, col, 0), y, dirOf(col)));
+          // each work hugs whatever lies right above it (gaps fill up), but can't rise far above the row
+          const x = xAt(i, col, 0), w = sizes[i].w;
+          // (only works that really lie above it count, not ones that just touch its edge)
+          const above = Math.max(0, ...placed.filter(q => Math.min(x + w, q.x + q.w) - Math.max(x, q.x) > w * .3).map(q => q.y + q.h));
+          const y = Math.max(above + gap, rowTop - avgH * .45 + drop[k]);
+          note(col, put(i, x, y, dirOf(col)));
           i++;
         });
       }
