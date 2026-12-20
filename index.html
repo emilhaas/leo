@@ -37,6 +37,12 @@
       --menu-line-height:  1.2;                          /* height of each menu line (like --name-line-height) */
       --menu-spacing:      .08em;                        /* space between the letters (0 = normal) */
 
+      --bottom-font:       var(--name-font);             /* the text bottom left (line 1, 2, 3). var(--name-...) = same as the name */
+      --bottom-size:       var(--name-size);
+      --bottom-weight:     var(--name-weight);
+      --bottom-line-height: var(--name-line-height);
+      --bottom-spacing:    var(--name-spacing);
+
       --views-font:        var(--font);                  /* the "cluster" and "chrono" buttons */
       --views-size:        .8rem;
       --views-gap:         1.2rem;                       /* space between "cluster" and "chrono" */
@@ -86,6 +92,9 @@
     .name{margin:0;font-family:var(--name-font);font-size:var(--name-size);font-weight:var(--name-weight);letter-spacing:var(--name-spacing);line-height:var(--name-line-height);
       white-space:nowrap;align-self:start}         /* lines only break where the name has a <br> */
     .name a{text-decoration:none}
+    /* Text bottom left: same distance from the bottom of the screen as the name from the top (2rem) */
+    .bottom{margin:0;align-self:end;white-space:nowrap;font-family:var(--bottom-font);font-size:var(--bottom-size);
+      font-weight:var(--bottom-weight);line-height:var(--bottom-line-height);letter-spacing:var(--bottom-spacing)}
     .menu{position:static;
       list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--menu-gap)}
     .menu li{font-size:var(--menu-size);line-height:var(--menu-line-height)}   /* so the line height counts in menu size, like the name */
@@ -97,8 +106,11 @@
 
     /* The two buttons above the works: cluster | chrono */
     /* centred on the WHOLE screen (not just the works area) */
-    .views{margin:0;padding:2rem 3rem 1rem;display:flex;justify-content:center;gap:var(--views-gap)}
-    .views button{all:unset;cursor:pointer;font-family:var(--views-font);font-size:var(--views-size);letter-spacing:.08em;color:var(--menu-color);
+    /* Their line sits at exactly the same height as the 3rd line of the name (Martín):
+       same space from the top (2rem) + two name lines, and a line exactly as tall as a name line. */
+    .views{margin:0;padding:calc(2rem + 2 * var(--name-size) * var(--name-line-height)) 3rem 1rem;
+      display:flex;justify-content:center;align-items:baseline;gap:var(--views-gap)}
+    .views button{all:unset;cursor:pointer;line-height:calc(var(--name-size) * var(--name-line-height));font-family:var(--views-font);font-size:var(--views-size);letter-spacing:.08em;color:var(--menu-color);
       text-underline-offset:.3em;text-decoration:underline transparent;transition:text-decoration-color .2s}
     .views button:hover,.views button:focus-visible,.views button.on{text-decoration-color:currentColor}
     body.chrono-view .works{display:none}
@@ -176,6 +188,7 @@
       .menu{flex-direction:row;flex-wrap:wrap;gap:.4rem calc(var(--menu-gap) * 1.4)}   /* phones: menu in one row */
       .works{margin-left:0;padding:2rem 1.25rem 4rem}
       .views{margin-left:0;padding:1.5rem 1.25rem 1rem}
+      .bottom{order:3;flex-basis:100%}                 /* phones: bottom text in its own row under name and menu */
       .chrono{margin-left:0;padding:1.5rem 1.25rem 4rem}
       .chrono li{grid-template-columns:3.5rem minmax(0,1fr);gap:.2rem 1rem}
       .chrono .c-kind,.chrono .c-info{grid-column:2}
@@ -196,6 +209,8 @@
       <li><button data-type="music">Music</button></li>
       <li><button data-type="other">Other</button></li>
     </ul>
+    <!-- Text bottom left. Change the text between > and <.  <br> = start a new line here. -->
+    <p class="bottom">line 1<br>line 2<br>line 3</p>
   </nav>
   <!-- The two ways to look at the works. The word between > and < is what visitors see. -->
   <div class="views">
@@ -682,12 +697,12 @@
   let view = 'cluster';
   const views = document.querySelectorAll('.views button');
   function showView(){
-    views.forEach(b => b.classList.toggle('on', b.dataset.view === view));
+    views.forEach(b => b.classList.toggle('on', b.dataset.view.toLowerCase() === view));
     document.body.classList.toggle('chrono-view', view === 'chrono');
   }
   views.forEach(b => b.addEventListener('click', () => {
-    if (view === b.dataset.view) return;
-    view = b.dataset.view; showView(); saveHash();
+    if (view === b.dataset.view.toLowerCase()) return;
+    view = b.dataset.view.toLowerCase(); showView(); saveHash();
     if (view === 'cluster') relayout();
   }));
   function saveHash(){
