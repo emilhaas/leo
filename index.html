@@ -34,6 +34,7 @@
       --menu-size:         .8rem;
       --menu-weight:       400;                          /* thickness */
       --menu-gap:          0rem;                        /* space between the menu words (film, music, ...) */
+      --menu-line-height:  1.2;                          /* height of each menu line (like --name-line-height) */
       --menu-spacing:      .08em;                        /* space between the letters (0 = normal) */
 
       --views-font:        var(--font);                  /* the "cluster" and "chrono" buttons */
@@ -87,6 +88,7 @@
     .name a{text-decoration:none}
     .menu{position:static;
       list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--menu-gap)}
+    .menu li{font-size:var(--menu-size);line-height:var(--menu-line-height)}   /* so the line height counts in menu size, like the name */
     .menu button{all:unset;cursor:pointer;font-family:var(--menu-font);font-size:var(--menu-size);font-weight:var(--menu-weight);letter-spacing:var(--menu-spacing);
       color:var(--menu-color);text-underline-offset:.3em;
       text-decoration:underline transparent;transition:text-decoration-color .2s}
