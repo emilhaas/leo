@@ -164,7 +164,7 @@
   <ol class="chrono" id="chrono"></ol>
 
   <script>
-  // The works come from works.csv (columns: date,type,title,link,cover,info).
+  // The works come from works.csv (columns: date,type,title,link,cover,info,role).
   // date:  a year (2024) or a full date (14.11.2024). Newest goes on top.
   // type:  film, music, other, or any kind you add to the menu (this is what the menu filters by).
   //        film = video player, music = vinyl cover, every other kind = picture from the cover column.
@@ -272,9 +272,9 @@
     const m = media(w); li.appendChild(m);
     m.querySelectorAll('img').forEach(i => i.addEventListener('load', () => { if (!m.classList.contains('video')) relayout(); }));
     const cap = el('div', 'caption'), inner = el('div', 'caption-in');
-    // The info: title, then year · kind (the menu word) · info (separated by " · ")
-    const btn = document.querySelector('.menu button[data-type="' + w.kind + '"]');
-    const meta = [w.d.year, btn ? btn.textContent : w.kind, w.info].filter(x => x).join(' · ');
+    // The info: title, then year · role · info (separated by " · ")
+    // role = the "role" column in works.csv (left empty -> just year · info)
+    const meta = [w.d.year, w.role, w.info].filter(x => x).join(' · ');
     inner.append(el('div', 'title', w.title), el('div', 'meta', meta));
     if (w.more.length) inner.append(linkLine(w, 'meta links'));
     cap.appendChild(inner); li.appendChild(cap);
