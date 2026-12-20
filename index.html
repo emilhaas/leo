@@ -14,10 +14,33 @@
       --text:        #000;   /* main text colour */
       --dim:         #8c8c8c;   /* grey for placeholder boxes */
       --menu-color:  #000;      /* colour of the menu words (film, music, ...) */
-      --font:        system-ui,-apple-system,"Segoe UI",sans-serif;  /* font of the whole page */
-      --name-size:   clamp(1.6rem,2.6vw,2.4rem);  /* size of the name top left. clamp(smallest, grows with screen, biggest);
-                                                    a fixed size like 2rem also works */
-      --menu-size:   1.1rem;    /* size of the menu words */
+
+      /* ----- FONTS AND SIZES -----
+         Font: a name in quotes if it has spaces, then a fallback, e.g.  Georgia, serif   or  "Courier New", monospace
+               var(--font) = the same as the main font.
+         Size: rem = times the normal text size (1rem = normal, 2rem = double), or
+               clamp(smallest, grows with screen, biggest) for sizes that grow with the window. */
+      --font:              system-ui,-apple-system,"Segoe UI",sans-serif;  /* MAIN font: used everywhere below that says var(--font) */
+
+      --name-font:         var(--font);                  /* the name top left */
+      --name-size:         clamp(1.6rem,2.6vw,2.4rem);
+
+      --menu-font:         var(--font);                  /* the menu words (film, music, ...) */
+      --menu-size:         1.1rem;
+
+      --views-font:        var(--font);                  /* the "cluster" and "chrono" buttons */
+      --views-size:        1.1rem;
+
+      --info-font:         var(--font);                  /* the info that pops up when hovering over a work */
+      --info-title-size:   1rem;                         /*   its title (first line, bold) */
+      --info-text-size:    .9rem;                        /*   year · role · info, and the links */
+
+      --chrono-font:       var(--font);                  /* the chrono list */
+      --chrono-year-size:  1rem;                         /*   the year */
+      --chrono-title-size: 1rem;                         /*   the title (bold) */
+      --chrono-text-size:  .9rem;                        /*   role, info and links */
+      /* ----- end of FONTS AND SIZES ----- */
+
       --side-width:  20vw;      /* width of the left column (1/5 of the screen) */
       --medium:      300px;     /* width of the smaller pictures / players */
       --large:       360px;     /* width of the bigger pictures / players */
@@ -43,12 +66,12 @@
        only if the name is too big (or the window too short) does it move down, so they never overlap. */
     .side{position:fixed;top:0;left:0;bottom:0;width:var(--side-width);padding:2rem 1.5rem;
       display:grid;grid-template-rows:1fr auto 1fr;row-gap:2rem}
-    .name{margin:0;font-size:var(--name-size);font-weight:600;letter-spacing:.03em;line-height:1.1;
+    .name{margin:0;font-family:var(--name-font);font-size:var(--name-size);font-weight:600;letter-spacing:.03em;line-height:1.1;
       white-space:nowrap;align-self:start}         /* lines only break where the name has a <br> */
     .name a{text-decoration:none}
     .menu{position:static;
       list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.8rem}
-    .menu button{all:unset;cursor:pointer;font-size:var(--menu-size);letter-spacing:.08em;
+    .menu button{all:unset;cursor:pointer;font-family:var(--menu-font);font-size:var(--menu-size);letter-spacing:.08em;
       color:var(--menu-color);text-underline-offset:.3em;
       text-decoration:underline transparent;transition:text-decoration-color .2s}
     .menu button:hover,.menu button:focus-visible{text-decoration-color:currentColor}  /* underline on hover */
@@ -57,22 +80,23 @@
     /* The two buttons above the works: cluster | chrono */
     /* centred on the WHOLE screen (not just the works area) */
     .views{margin:0;padding:2rem 3rem 1rem;display:flex;justify-content:center;gap:1.4rem}
-    .views button{all:unset;cursor:pointer;font-size:var(--menu-size);letter-spacing:.08em;color:var(--menu-color);
+    .views button{all:unset;cursor:pointer;font-family:var(--views-font);font-size:var(--views-size);letter-spacing:.08em;color:var(--menu-color);
       text-underline-offset:.3em;text-decoration:underline transparent;transition:text-decoration-color .2s}
     .views button:hover,.views button:focus-visible,.views button.on{text-decoration-color:currentColor}
     body.chrono-view .works{display:none}
     body:not(.chrono-view) .chrono{display:none}
 
     /* Chrono: all works as a plain list, newest first, no pictures, black lines in between */
-    .chrono{margin:0 0 0 var(--side-width);padding:2rem 3rem 6rem;list-style:none}
-    .chrono li{display:grid;grid-template-columns:5rem minmax(0,1fr) 10rem minmax(0,1fr);gap:1.5rem;
+    .chrono{margin:0 0 0 var(--side-width);padding:2rem 3rem 6rem;list-style:none;font-family:var(--chrono-font)}
+    .chrono .c-year{font-size:var(--chrono-year-size)}
+    .chrono li{display:grid;grid-template-columns:5rem minmax(0,1fr) 12rem minmax(0,1fr);gap:1.5rem;
       align-items:baseline;padding:.9rem 0;border-top:1px solid var(--line-color)}
     .chrono li:last-of-type{border-bottom:1px solid var(--line-color)}
     .chrono li.hidden{display:none}
-    .chrono .c-title{font-weight:600}
+    .chrono .c-title{font-weight:600;font-size:var(--chrono-title-size)}
     .chrono a.c-title{text-decoration:none}
     .chrono a.c-title:hover{text-decoration:underline}
-    .chrono .c-kind,.chrono .c-info{opacity:.75;font-size:.9rem}
+    .chrono .c-kind,.chrono .c-info{opacity:.75;font-size:var(--chrono-text-size)}
     .chrono .links{display:inline}
 
     /* Right part: the works, laid like cobblestones. The newest sits at the top, older ones follow
@@ -87,15 +111,15 @@
     /* The info: hidden until you hover over a picture. Then it opens next to it (right, or left
        if there is no room on the right, or below) and the other pictures move out of the way. */
     .caption{position:absolute;top:0;left:100%;width:var(--info-width);opacity:0;pointer-events:none;
-      line-height:1.35;transition:opacity .25s ease}
+      line-height:1.35;font-family:var(--info-font);transition:opacity .25s ease}
     .work.open .caption{opacity:1;pointer-events:auto;transition:opacity .35s ease calc(var(--move-time) * .5)}
     .caption-in{padding-left:1.2rem}
     .work.left .caption{left:auto;right:100%;text-align:right}
     .work.left .caption-in{padding:0 1.2rem 0 0}
     .work.below .caption{top:100%;left:0;width:100%}
     .work.below .caption-in{padding:.7rem 0 0}
-    .title{font-weight:600}
-    .meta{opacity:.75;font-size:.9rem}
+    .title{font-weight:600;font-size:var(--info-title-size)}
+    .meta{opacity:.75;font-size:var(--info-text-size)}
     .links{display:block}
     .links a{text-underline-offset:.2em}
 
@@ -642,15 +666,14 @@
     return line;
   }
 
-  // Chrono: one line per work: year | title (clickable if there is a link) | kind | info
+  // Chrono: one line per work: year | title (clickable if there is a link) | role | info
   const chrono = document.getElementById('chrono');
   function row(w){
     const li = el('li'); li.dataset.type = w.kind;
-    const btn = document.querySelector('.menu button[data-type="' + w.kind + '"]');
     const title = w.link ? linkTo(el('a', 'c-title', w.title), w.link) : el('span', 'c-title', w.title);
     const info = el('span', 'c-info', w.info);
     if (w.more.length) { if (w.info) info.append(' · '); info.append(linkLine(w, 'links')); }
-    li.append(el('span', 'c-year', w.d.year), title, el('span', 'c-kind', btn ? btn.textContent : w.kind), info);
+    li.append(el('span', 'c-year', w.d.year), title, el('span', 'c-kind', w.role || ''), info);   // c-kind now shows the role
     return li;
   }
 
