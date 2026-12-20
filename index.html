@@ -68,8 +68,9 @@
       --chrono-text-size:    .8rem;                      /* (role), info and links: size */
       --chrono-text-weight:  400;                        /*   ... thickness */
       --chrono-text-fade:    .75;                        /*   ... how strong: 1 = like the title, .5 = quite faint */
-      --chrono-line-height:  1.35;                       /* space between lines when a text needs two lines */
-      --chrono-row-space:    .9rem;                      /* space above and below the text in each row (row height) */
+      --chrono-line-height:  calc(var(--name-size) * var(--name-line-height));   /* height of one text line. Now: exactly like the
+                                                    lines of the name (Leo / Haas / Martín), so the rows match the left texts */
+      --chrono-row-space:    0rem;                       /* extra space above and below the text in each row (0 = rows as narrow as the text) */
       --chrono-column-gap:   1.5rem;                     /* space between year, title, role and info */
       --chrono-year-width:   5rem;                       /* width of the year column (title and info share the rest) */
       --line-color:          #000;                       /* colour of the lines between the rows */
@@ -130,6 +131,8 @@
     .chrono{margin:0 0 0 var(--side-width);padding:2rem 3rem 6rem;list-style:none;font-family:var(--chrono-font);
       color:var(--chrono-color);line-height:var(--chrono-line-height)}
     .chrono .c-year{font-size:var(--chrono-year-size)}
+    .chrono li{font-size:var(--chrono-text-size)}
+    .chrono li, .chrono li *{line-height:var(--chrono-line-height)}   /* every cell uses exactly the same line height */
     .chrono li{display:grid;grid-template-columns:var(--chrono-year-width) minmax(0,1fr) minmax(0,1fr);
       gap:var(--chrono-column-gap);align-items:baseline;padding:var(--chrono-row-space) 0;
       border-top:var(--line-thickness) solid var(--line-color)}
