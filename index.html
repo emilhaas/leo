@@ -413,19 +413,27 @@
       placed.forEach((c, k) => mark(c, gap + loose * rnd(+items[k].dataset.seed, 1)));
       const holeCost = 1.2;                         // higher = fewer holes, flatter rows
       for (; i < items.length; i++) {
-        const r = sizes[i], seed = +items[i].dataset.seed, g = gap + loose * rnd(seed, 1);
+        const li = items[i], seed = +li.dataset.seed, g = gap + loose * rnd(seed, 1), w0 = sizes[i].w;
         // a little extra room beside each work, so the edges don't line up in straight columns
-        const extra = Math.round(chaos * 36 * rnd(seed, 3)), shift = Math.round(extra * rnd(seed, 4));
-        const span = Math.max(1, Math.ceil((r.w + extra) / BIN));
+        const extra = Math.round(chaos * 24 * rnd(seed, 3)), shift = Math.round(extra * rnd(seed, 4));
         let best = null;
-        for (let b0 = 0; b0 + span <= nb; b0++) {
-          let top = 0, sum = 0;
-          for (let b = b0; b < b0 + span; b++) top = Math.max(top, sky[b]);
-          for (let b = b0; b < b0 + span; b++) sum += Math.min(top - sky[b], avgH);   // (very deep gaps count as one picture tall)
-          const hole = sum / span;                  // average depth of the empty space it would leave below
-          const score = top + holeCost * hole + chaos * 40 * rnd(seed, 100 + b0);
-          if (!best || score < best.score) best = {score, x: b0 * BIN, y: top};
+        // If a work only just doesn't fit into a gap, it may become a bit smaller (down to 80%) to fill it.
+        for (const scale of [1, .9, .8]) {
+          const w = Math.round(w0 * scale);
+          li.style.setProperty('--w', w + 'px');
+          const r = {w, h: li.offsetHeight};
+          const span = Math.max(1, Math.ceil((r.w + extra) / BIN));
+          for (let b0 = 0; b0 + span <= nb; b0++) {
+            let top = 0, sum = 0;
+            for (let b = b0; b < b0 + span; b++) top = Math.max(top, sky[b]);
+            for (let b = b0; b < b0 + span; b++) sum += Math.min(top - sky[b], avgH);   // (very deep gaps count as one picture tall)
+            const hole = sum / span;                // average depth of the empty space it would leave below
+            const score = top + holeCost * hole + chaos * 40 * rnd(seed, 100 + b0) + (1 - scale) * 400;
+            if (!best || score < best.score) best = {score, x: b0 * BIN, y: top, r};
+          }
         }
+        const r = best.r;
+        li.style.setProperty('--w', r.w + 'px'); sizes[i] = r;
         const c = {x: Math.min(best.x + shift, area - r.w), y: best.y, w: r.w, h: r.h};
         placed.push(c); base.set(items[i], c); mark(c, g);
       }
