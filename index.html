@@ -20,7 +20,9 @@
                var(--font) = the same as the main font.
          Size: rem = times the normal text size (1rem = normal, 2rem = double), or
                clamp(smallest, grows with screen, biggest) for sizes that grow with the window. */
-      --font:              system-ui,-apple-system,"Segoe UI",sans-serif;  /* MAIN font: used everywhere below that says var(--font) */
+      --font:              Inter,Roboto,"Helvetica Neue","Arial Nova","Nimbus Sans",Arial,sans-serif;  /* MAIN font: used everywhere below that says var(--font).
+                                                    Now: "Neo-Grotesque" from modernfontstacks.com (each computer uses the first one it has).
+                                                    Before: system-ui,-apple-system,"Segoe UI",sans-serif */
 
       --name-font:         var(--font);                  /* the name top left */
       --name-size:         clamp(1.6rem,2.6vw,2.4rem);
