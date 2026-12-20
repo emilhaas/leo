@@ -305,10 +305,12 @@
     const m = media(w); li.appendChild(m);
     m.querySelectorAll('img').forEach(i => i.addEventListener('load', () => { if (!m.classList.contains('video')) relayout(); }));
     const cap = el('div', 'caption'), inner = el('div', 'caption-in');
-    // The info: title, then year · role · info (separated by " · ")
-    // role = the "role" column in works.csv (left empty -> just year · info)
-    const meta = [w.d.year, w.role, w.info].filter(x => x).join(' · ');
-    inner.append(el('div', 'title', w.title), el('div', 'meta', meta));
+    // The info that pops up. line 1: title, line 2: year · role, line 3: info
+    // (role = the "role" column in works.csv; an empty line is left out)
+    inner.append(el('div', 'title', w.title));
+    const yearRole = [w.d.year, w.role].filter(x => x).join(' · ');
+    if (yearRole) inner.append(el('div', 'meta', yearRole));
+    if (w.info) inner.append(el('div', 'meta', w.info));
     if (w.more.length) inner.append(linkLine(w, 'meta links'));
     cap.appendChild(inner); li.appendChild(cap);
     // Hover: open the info. If there is no room on the right, it opens below instead.
