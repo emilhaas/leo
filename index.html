@@ -33,9 +33,17 @@
       --views-font:        var(--font);                  /* the "cluster" and "chrono" buttons */
       --views-size:        .8rem;
 
-      --info-font:         var(--font);                  /* the info that pops up when hovering over a work */
-      --info-title-size:   .8rem;                         /*   its title (first line, bold) */
-      --info-text-size:    .8rem;                        /*   year · role · info, and the links */
+      /* --- HOVER INFO: the text that pops up when hovering over a work --- */
+      --info-font:         var(--font);                  /* font */
+      --info-color:        #000;                         /* text colour */
+      --info-title-size:   .8rem;                        /* title (first line): size */
+      --info-title-weight: 600;                          /* title: thickness. 400 = normal, 600 = bold, 300 = thin */
+      --info-text-size:    .8rem;                        /* year · role · info, and the links: size */
+      --info-text-weight:  400;                          /*   ... thickness */
+      --info-text-fade:    .75;                          /*   ... how strong: 1 = like the title, .5 = quite faint */
+      --info-line-height:  1.35;                         /* space between the lines (1 = tight, 1.6 = airy) */
+      --info-width:        15rem;                        /* width of the info next to a picture */
+      --info-distance:     1.2rem;                       /* space between the picture and the info */
 
       --chrono-font:       var(--font);                  /* the chrono list */
       --chrono-year-size:  .8rem;                         /*   the year */
@@ -54,7 +62,6 @@
                                    Music covers keep their size */
       --chaos:       1;         /* how wild the arrangement is: 0 = calm, 1 = loose, 2 = very wild */
       --line-color:  #000;      /* colour of the lines between the works in the chrono list */
-      --info-width:  15rem;     /* width of the info that opens next to a picture */
       --move-time:   550ms;     /* how long the pictures take to glide aside (0ms = jump) */
     }
     /* ================= end of LEO STYLE ================= */
@@ -113,15 +120,15 @@
     /* The info: hidden until you hover over a picture. Then it opens next to it (right, or left
        if there is no room on the right, or below) and the other pictures move out of the way. */
     .caption{position:absolute;top:0;left:100%;width:var(--info-width);opacity:0;pointer-events:none;
-      line-height:1.35;font-family:var(--info-font);transition:opacity .25s ease}
+      line-height:var(--info-line-height);font-family:var(--info-font);color:var(--info-color);transition:opacity .25s ease}
     .work.open .caption{opacity:1;pointer-events:auto;transition:opacity .35s ease calc(var(--move-time) * .5)}
-    .caption-in{padding-left:1.2rem}
+    .caption-in{padding-left:var(--info-distance)}
     .work.left .caption{left:auto;right:100%;text-align:right}
-    .work.left .caption-in{padding:0 1.2rem 0 0}
+    .work.left .caption-in{padding:0 var(--info-distance) 0 0}
     .work.below .caption{top:100%;left:0;width:100%}
-    .work.below .caption-in{padding:.7rem 0 0}
-    .title{font-weight:600;font-size:var(--info-title-size)}
-    .meta{opacity:.75;font-size:var(--info-text-size)}
+    .work.below .caption-in{padding:calc(var(--info-distance) * .6) 0 0}
+    .title{font-weight:var(--info-title-weight);font-size:var(--info-title-size)}
+    .meta{opacity:var(--info-text-fade);font-size:var(--info-text-size);font-weight:var(--info-text-weight)}
     .links{display:block}
     .links a{text-underline-offset:.2em}
 
