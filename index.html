@@ -314,10 +314,9 @@
   }
 
   // ===== Cobblestone layout =====
-  // The works form a rough oval. The newest sits uppermost in the middle; the 2nd goes left (starting
-  // 3/4 down the newest), the 3rd in the middle below the newest, the 4th right, a bit lower than the 3rd.
-  // After that the works keep going down in rows, read left to right, with mixed-up heights so the
-  // order is there but not obvious. Uneven sizes and gaps keep it loose like cobblestones.
+  // The newest sits uppermost in the middle; the 2nd goes left (starting 3/4 down the newest), the 3rd
+  // in the middle below the newest, the 4th right, a bit lower than the 3rd. After that every work takes
+  // the highest free spot that leaves no big empty hole below it, so older works keep moving down.
   const touch = () => document.body.classList.contains('touch');
   const visible = () => [...list.querySelectorAll('.work:not(.hidden)')];
   function px(name){                      // reads a size from LEO STYLE in pixels
@@ -388,73 +387,47 @@
       let y = 0;
       items.forEach((li, i) => { const c = put(i, (area - sizes[i].w) / 2, y, 0); y = c.y + c.h + gap; });
     } else if (items.length) {
-      // The cluster is roughly oval: one work on top in the middle, then wider rows, narrowing again at the end.
+      // 1st: the newest, uppermost and in the middle.
+      // (on laptops also: 2nd left starting 3/4 down the newest, 3rd in the middle below it, 4th right a bit lower)
       const jit = (i, k) => (rnd(+items[i].dataset.seed, k) - .5) * 110 * wob;   // sideways wobble
-      const xAt = (i, col, inset) => {
-        const w = sizes[i].w, j = Math.abs(jit(i, 11));
-        return col === 'L' ? inset + j
-             : col === 'R' ? area - w - inset - j
-             : col === 'HL' ? area / 2 - gap / 2 - w - j
-             : col === 'HR' ? area / 2 + gap / 2 + j
-             : (area - w) / 2 + jit(i, 12);            // C: middle
-      };
-      const dirOf = col => col === 'L' || col === 'HL' ? -1 : col === 'R' || col === 'HR' ? 1 : 0;
-      const bottom = {L: 0, C: 0, R: 0};              // how far down each column reaches
-      const note = (col, c) => {
-        const cols = col === 'HL' ? ['L', 'C'] : col === 'HR' ? ['C', 'R'] : [col];
-        cols.forEach(k => bottom[k] = Math.max(bottom[k], c.y + c.h));
-      };
-      const colsFor = n === 3 ? ['L', 'C', 'R'] : ['L', 'R'];
-      const bot = col => col === 'HL' ? Math.max(bottom.L, bottom.C) : col === 'HR' ? Math.max(bottom.C, bottom.R) : bottom[col];
-
-      // 1st: the newest, uppermost and central
-      const first = put(0, xAt(0, 'C', 0), 0, 0); note('C', first); if (n === 2) { bottom.L = bottom.R = first.h; }
+      const first = put(0, (area - sizes[0].w) / 2 + jit(0, 12) * .5, 0, 0);
       let i = 1;
-      // 2nd: left, starting 3/4 down the newest. 3rd: middle, below the newest. 4th: right, a bit lower than the 3rd.
       if (n === 3) {
-        if (i < items.length) { note('L', put(i, xAt(i, 'L', 0), first.y + first.h * .75, -1)); i++; }
+        if (i < items.length) { put(i, Math.abs(jit(i, 11)) * .5, first.y + first.h * .75, -1); i++; }
         let third = null;
-        if (i < items.length) { third = put(i, xAt(i, 'C', 0), first.y + first.h + gap, 0); note('C', third); i++; }
-        if (i < items.length) { note('R', put(i, xAt(i, 'R', 0), third.y + third.h * .25, 1)); i++; }
+        if (i < items.length) { third = put(i, (area - sizes[i].w) / 2 + jit(i, 12) * .5, first.y + first.h + gap, 0); i++; }
+        if (i < items.length) { put(i, area - sizes[i].w - Math.abs(jit(i, 11)) * .5, third.y + third.h * .25, 1); i++; }
+      } else {                                      // narrower screens: 2nd left and 3rd right, below the newest
+        if (i < items.length) { put(i, 0, first.y + first.h + gap, -1); i++; }
+        if (i < items.length) { put(i, area - sizes[i].w, first.y + first.h + gap + Math.abs(jit(i, 13)) * .3, 1); i++; }
       }
-      // From here on: rows read left to right, but each row's heights are mixed up so they don't
-      // form a staircase going down to the right. Most rows hold three works, some only two (in
-      // between the columns), so no straight columns form. At the end the rows narrow in again:
-      // the second-to-last row has two works, the last one a single work in the middle (oval).
-      const m = items.length - i, plan = [];
-      if (n === 3) {
-        const tail = m >= 3 ? [2, 1] : m ? [m] : [];
-        let rest = m - tail.reduce((a, b) => a + b, 0), k = i;
-        while (rest > 0) {
-          // a two-work row now and then, but never two in a row and not right after the top
-          const last = plan[plan.length - 1];
-          const two = rest === 2 || (rest === 4 && last !== 2) ||
-            (rest > 4 && plan.length > 0 && last !== 2 && rnd(+items[k].dataset.seed, 15) < .3);
-          const size = rest === 1 ? 1 : two ? 2 : 3;
-          plan.push(size); rest -= size; k += size;
+      // From here on, each work goes to the spot where it sits highest, measured along the lower edge
+      // of everything placed so far (like filling a shelf from the top). Spots that would leave an empty
+      // hole underneath count as worse, so big holes don't happen. --chaos mixes the choice up a little.
+      const BIN = 8, nb = Math.ceil(area / BIN) + 1;
+      const sky = new Array(nb).fill(0);            // per 8px strip: how far down the works reach (incl. gap)
+      const mark = (c, g) => {
+        for (let b = Math.floor(c.x / BIN); b <= Math.min(nb - 1, Math.floor((c.x + c.w) / BIN)); b++)
+          sky[b] = Math.max(sky[b], c.y + c.h + g);
+      };
+      placed.forEach((c, k) => mark(c, gap + loose * rnd(+items[k].dataset.seed, 1)));
+      const holeCost = 1.2;                         // higher = fewer holes, flatter rows
+      for (; i < items.length; i++) {
+        const r = sizes[i], seed = +items[i].dataset.seed, g = gap + loose * rnd(seed, 1);
+        // a little extra room beside each work, so the edges don't line up in straight columns
+        const extra = Math.round(chaos * 36 * rnd(seed, 3)), shift = Math.round(extra * rnd(seed, 4));
+        const span = Math.max(1, Math.ceil((r.w + extra) / BIN));
+        let best = null;
+        for (let b0 = 0; b0 + span <= nb; b0++) {
+          let top = 0, sum = 0;
+          for (let b = b0; b < b0 + span; b++) top = Math.max(top, sky[b]);
+          for (let b = b0; b < b0 + span; b++) sum += Math.min(top - sky[b], avgH);   // (very deep gaps count as one picture tall)
+          const hole = sum / span;                  // average depth of the empty space it would leave below
+          const score = top + holeCost * hole + chaos * 40 * rnd(seed, 100 + b0);
+          if (!best || score < best.score) best = {score, x: b0 * BIN, y: top};
         }
-        plan.push(...tail);
-      } else {
-        for (let rest = m; rest > 0; rest -= 2) plan.push(Math.min(2, rest));
-      }
-      for (const size of plan) {
-        const cols = size === 1 ? ['C'] : size === 2 ? (n === 3 ? ['HL', 'HR'] : ['L', 'R']) : ['L', 'C', 'R'];
-        // drops for each work in this row; never steadily increasing left to right
-        const drop = cols.map((c, k) => rnd(+items[i + k].dataset.seed, 13) * avgH * .25 * wob);
-        if (drop.length === 3 && drop[0] < drop[1] && drop[1] < drop[2])
-          rnd(+items[i].dataset.seed, 14) < .5 ? drop.reverse() : ([drop[1], drop[2]] = [drop[2], drop[1]]);
-        if (drop.length === 2 && drop[0] < drop[1] && rnd(+items[i].dataset.seed, 14) < .5) drop.reverse();
-        // the row starts around the middle of where the columns end, so shorter columns get filled up
-        const bots = cols.map(bot), rowTop = Math.min(...bots) + gap;
-        cols.forEach((col, k) => {
-          // each work hugs whatever lies right above it (gaps fill up), but can't rise far above the row
-          const x = xAt(i, col, 0), w = sizes[i].w;
-          // (only works that really lie above it count, not ones that just touch its edge)
-          const above = Math.max(0, ...placed.filter(q => Math.min(x + w, q.x + q.w) - Math.max(x, q.x) > w * .3).map(q => q.y + q.h));
-          const y = Math.max(above + gap, rowTop - avgH * .45 + drop[k]);
-          note(col, put(i, x, y, dirOf(col)));
-          i++;
-        });
+        const c = {x: Math.min(best.x + shift, area - r.w), y: best.y, w: r.w, h: r.h};
+        placed.push(c); base.set(items[i], c); mark(c, g);
       }
     }
     // Pack the cluster tighter: every work (after the first four) slides up into any free space above it,
