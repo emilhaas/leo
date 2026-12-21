@@ -152,6 +152,7 @@
     .chrono .c-info a:hover{color:color-mix(in srgb,var(--chrono-extra-color) var(--chrono-hover-dark),#000)}
     .chrono .c-role,.chrono .c-info{opacity:var(--chrono-text-fade);font-size:var(--chrono-text-size);font-weight:var(--chrono-text-weight)}
     .chrono .links{display:inline}
+    .chrono .c-info{text-align:right}                                /* red links: all the way to the right end of the line (phones: left, see below) */
 
     /* Right part: the works, laid like cobblestones. The newest sits at the top, older ones follow
        further and further down. Positions are worked out by the script. */
@@ -219,6 +220,7 @@
       .chrono{margin-left:0;padding:1rem 1.25rem 2rem}
       .chrono li{grid-template-columns:3.5rem minmax(0,1fr);gap:.2rem 1rem}   /* phones: year | everything else below each other */
       .chrono .c-head,.chrono .c-info{grid-column:2}
+      .chrono .c-info{text-align:left}
       .bottom{order:10;align-self:flex-start;padding:0 1.25rem 2rem}   /* phones: inquiries below the works, left */
     }
     @media (prefers-reduced-motion:reduce){.vinyl .disc,.work{transition:none}}
