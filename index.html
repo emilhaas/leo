@@ -710,9 +710,10 @@
     // title cell: the title (clickable if there is a link), then the role in brackets behind it
     const titleCell = el('span', 'c-head');
     titleCell.append(w.link ? linkTo(el('a', 'c-title', w.title), w.link) : el('span', 'c-title', w.title));
-    if (w.role) titleCell.append(' ', el('span', 'c-role', '(' + w.role + ')'));   // the brackets are the text in quotes
-    const info = el('span', 'c-info', w.info);
-    if (w.more.length) { if (w.info) info.append(' · '); info.append(linkLine(w, 'links')); }
+    // (role and collaboration info are not shown in the list; they stay in works.csv and in the cluster hover.
+    //  To show them again: titleCell.append(' ', el('span', 'c-role', '(' + w.role + ')')) and el('span', 'c-info', w.info))
+    const info = el('span', 'c-info');
+    if (w.more.length) info.append(linkLine(w, 'links'));   // only the small links (Bandcamp, Discogs, ...) remain
     li.append(el('span', 'c-year', w.d.year), titleCell, info);
     return li;
   }
