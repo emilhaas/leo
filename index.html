@@ -203,7 +203,7 @@
       body{display:flex;flex-direction:column}
       .side{display:contents}                          /* the parts of .side become part of the page column */
       .name{padding:1.5rem 1.25rem 0;align-self:flex-start}
-      .menu{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:.4rem 1.1rem;padding:1.5rem 1.25rem 0}   /* menu centred, 1.1rem between the words */
+      .menu{flex-direction:row;flex-wrap:nowrap;justify-content:space-between;gap:.4rem .6rem;padding:1.5rem 1.25rem 0}   /* menu words spread over the full width of the works (first word at the left edge, last at the right edge) */
       .views{margin-left:0;padding:1.5rem 1.25rem 1rem}
       .works{margin-left:0;padding:1rem 1.25rem 2rem}
       .work{left:1.25rem}                              /* works start at the padding edge: same 1.25rem as the page margin => centred */
