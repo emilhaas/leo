@@ -198,15 +198,19 @@
 
     /* Phones and narrow screens: name and menu go on top in one row */
     @media (max-width:700px){
-      .side{position:static;width:auto;padding:1.5rem 1.25rem 0;display:flex;align-items:flex-end;
-        justify-content:space-between;gap:1rem;flex-wrap:wrap}
-      .menu{flex-direction:row;flex-wrap:wrap;gap:.4rem 1.1rem}   /* phones: menu in one row, 1.1rem between the words */
-      .works{margin-left:0;padding:2rem 1.25rem 4rem}
+      /* phones: one column. Name top left, menu and Cluster/Chrono centred, works all the same width and centred,
+         inquiries text at the very bottom (left), below the list of works */
+      body{display:flex;flex-direction:column}
+      .side{display:contents}                          /* the parts of .side become part of the page column */
+      .name{padding:1.5rem 1.25rem 0;align-self:flex-start}
+      .menu{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:.4rem 1.1rem;padding:1.5rem 1.25rem 0}   /* menu centred, 1.1rem between the words */
       .views{margin-left:0;padding:1.5rem 1.25rem 1rem}
-      .bottom{order:3;flex-basis:100%}                 /* phones: bottom text in its own row under name and menu */
-      .chrono{margin-left:0;padding:1.5rem 1.25rem 4rem}
+      .works{margin-left:0;padding:1rem 1.25rem 2rem}
+      .work{left:1.25rem}                              /* works start at the padding edge: same 1.25rem as the page margin => centred */
+      .chrono{margin-left:0;padding:1rem 1.25rem 2rem}
       .chrono li{grid-template-columns:3.5rem minmax(0,1fr);gap:.2rem 1rem}   /* phones: year | everything else below each other */
       .chrono .c-head,.chrono .c-info{grid-column:2}
+      .bottom{order:10;align-self:flex-start;padding:0 1.25rem 2rem}   /* phones: inquiries below the works, left */
     }
     @media (prefers-reduced-motion:reduce){.vinyl .disc,.work{transition:none}}
   </style>
@@ -386,7 +390,8 @@
     area = list.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     gap = px('--gap');
     const loose = px('--loose'), med = px('--medium'), big = px('--large');
-    const across = Math.max(1, Math.min(num('--across') || 3, Math.floor(area / 230)));
+    const phone = window.matchMedia('(max-width:700px)').matches;   // phones: always one column
+    const across = phone ? 1 : Math.max(1, Math.min(num('--across') || 3, Math.floor(area / 230)));
     const chaos = across === 1 ? 0 : num('--chaos');   // phones: always calm, one below the other
     // Sizes adapt so that about "across" pictures fit side by side, leaving a little room to wiggle
     // (that room is what keeps the stones from lining up in straight columns).
@@ -403,7 +408,8 @@
       // with chaos, every picture also gets its own size, a bit smaller or bigger
       const own = 1 + chaos * .3 * (rnd(+li.dataset.seed, 7) - .5);
       let w;
-      if (li.dataset.type === 'music') w = (li.dataset.big === '1' ? big : med) * musicScale * own;
+      if (phone) w = area;                          // phones: every work exactly as wide as the column
+      else if (li.dataset.type === 'music') w = (li.dataset.big === '1' ? big : med) * musicScale * own;
       else w = Math.min(unit * Math.min(1, .82 * boost), big * 1.6 * boost) * (.92 + .08 * rnd(+li.dataset.seed, 7));
       li.style.setProperty('--w', Math.round(Math.min(area, w)) + 'px');
     });
