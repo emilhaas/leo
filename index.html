@@ -76,7 +76,8 @@
                                                     lines of the name (Leo / Haas / Martín), so the rows match the left texts */
       --chrono-row-space:    0.2rem;                     /* extra space above and below the text in each row (0 = rows as narrow as the text) */
       --chrono-column-gap:   1.5rem;                     /* space between year, title, role and info */
-      --chrono-year-width:   5rem;                       /* width of the year column (title and info share the rest) */
+      --chrono-year-gap:     1;                          /* free space between year and title, in year-widths (1 = as wide as the year numbers, .5 = half) */
+      --chrono-year-width:   calc(var(--chrono-year-size) * 2.55 * (1 + var(--chrono-year-gap)) - var(--chrono-column-gap));   /* year column = year number (about 2.55 x its size) + that free space */
       --line-color:          #000;                       /* colour of the lines between the rows */
       --line-thickness:      1px;                        /* thickness of those lines (0px = no lines) */
       /* ----- end of FONTS AND SIZES ----- */
@@ -132,7 +133,8 @@
     body:not(.chrono-view) .chrono{display:none}
 
     /* Chrono: all works as a plain list, newest first, no pictures, black lines in between */
-    .chrono{margin:0 0 0 var(--side-width);padding:2rem 3rem 6rem;list-style:none;font-family:var(--chrono-font);
+    .chrono{margin:0 0 0 var(--side-width);padding:2rem max(1.5rem,var(--side-gap,3rem)) 6rem 0;   /* left edge = left edge of the cluster; right gap = gap between the widest left-column line and this list (--side-gap, measured by the script) */
+      list-style:none;font-family:var(--chrono-font);
       color:var(--chrono-color);line-height:var(--chrono-line-height)}
     .chrono .c-year{font-size:var(--chrono-year-size)}
     .chrono li{font-size:var(--chrono-text-size)}
@@ -653,8 +655,19 @@
     if (view !== 'cluster') return;                 // nothing to lay out while the chrono list is shown
     list.classList.add('instant'); layout(); list.offsetWidth; list.classList.remove('instant');
   }
+  // Gap between the widest line of the left column (name, menu, inquiries) and the works. The chrono list keeps the same gap to the right screen edge.
+  function sideGap(){
+    const side = document.querySelector('.side');
+    let right = 0;
+    side.querySelectorAll('.name, .menu li, .bottom').forEach(e => {
+      const rg = document.createRange(); rg.selectNodeContents(e);
+      for (const b of rg.getClientRects()) right = Math.max(right, b.right);
+    });
+    document.documentElement.style.setProperty('--side-gap', Math.max(0, side.getBoundingClientRect().right - right) + 'px');
+  }
+  sideGap(); if (document.fonts) document.fonts.ready.then(sideGap);
   let resizeTimer;
-  addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(relayout, 150); });
+  addEventListener('resize', () => { sideGap(); clearTimeout(resizeTimer); resizeTimer = setTimeout(relayout, 150); });
 
   // Touch screens have no hover: show all info below the pictures instead.
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch()) { document.body.classList.add('touch'); relayout(); } });
