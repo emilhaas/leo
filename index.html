@@ -251,7 +251,7 @@
   <ol class="chrono" id="chrono"></ol>
 
   <script>
-  // The works come from works.csv (columns: date,type,title,link,cover,info,role).
+  // The works come from works.csv (columns: date,type,title,link,cover,info,role,notes).
   // date:  a year (2024) or a full date (14.11.2024). Newest goes on top.
   // type:  film, music, other, or any kind you add to the menu (this is what the menu filters by).
   //        film = video player, music = vinyl cover, every other kind = picture from the cover column.
@@ -260,6 +260,8 @@
   //        if it lands in another column by mistake, the page still finds it.
   // cover: music: image file in the repo (e.g. covers/record.jpg) or an image web address.
   //        other: optional picture.
+  // notes: private column for your own notes. Never shown on the page and not searched for links.
+  //        (Careful: the file itself is public on GitHub, so don't write anything secret in it.)
   // info:  optional small line under the title. More web addresses (Discogs, Spotify, ...) can go
   //        here too, separated by spaces; they show as small named links ("Bandcamp · Discogs").
   //        The order of the addresses doesn't matter: pictures, main link and extra links are recognised.
@@ -280,7 +282,8 @@
       cells.push(cur.trim()); rows.push(cells);
     }
     const head = rows.shift().map(h => h.toLowerCase());
-    return rows.map(r => ({...Object.fromEntries(head.map((h, i) => [h, r[i] || ''])), cells: r}));
+    const skip = head.indexOf('notes'); // private notes column: never shown, never searched for links
+    return rows.map(r => ({...Object.fromEntries(head.map((h, i) => [h, r[i] || ''])), cells: r.filter((c, i) => i !== skip)}));
   }
 
   // Reads 2024, 2024-11-14, 14.11.2024, 14-11-2024 or 14/11/2024. Unreadable dates go to the bottom.
