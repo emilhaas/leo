@@ -251,7 +251,7 @@
   <ol class="chrono" id="chrono"></ol>
 
   <script>
-  // The works come from works.csv (columns: date,type,title,link,cover,info,role,notes).
+  // The works come from works.csv (columns: visibility,date,type,title,link,cover,info,role,notes).
   // date:  a year (2024) or a full date (14.11.2024). Newest goes on top.
   // type:  film, music, other, or any kind you add to the menu (this is what the menu filters by).
   //        film = video player, music = vinyl cover, every other kind = picture from the cover column.
@@ -260,6 +260,8 @@
   //        if it lands in another column by mistake, the page still finds it.
   // cover: music: image file in the repo (e.g. covers/record.jpg) or an image web address.
   //        other: optional picture.
+  // visibility: public or private (first column). private = the work is not shown on the page; public or empty = shown.
+  //        (Hidden only on the page: the file itself is public on GitHub.)
   // notes: private column for your own notes. Never shown on the page and not searched for links.
   //        (Careful: the file itself is public on GitHub, so don't write anything secret in it.)
   // info:  optional small line under the title. More web addresses (Discogs, Spotify, ...) can go
@@ -282,8 +284,8 @@
       cells.push(cur.trim()); rows.push(cells);
     }
     const head = rows.shift().map(h => h.toLowerCase());
-    const skip = head.indexOf('notes'); // private notes column: never shown, never searched for links
-    return rows.map(r => ({...Object.fromEntries(head.map((h, i) => [h, r[i] || ''])), cells: r.filter((c, i) => i !== skip)}));
+    const skip = head.indexOf('notes'), vis = head.indexOf('visibility'); // notes: never shown, never searched for links
+    return rows.map(r => ({...Object.fromEntries(head.map((h, i) => [h, r[i] || ''])), cells: r.filter((c, i) => i !== skip && i !== vis)}));
   }
 
   // Reads 2024, 2024-11-14, 14.11.2024, 14-11-2024 or 14/11/2024. Unreadable dates go to the bottom.
@@ -683,6 +685,7 @@
     .then(text => {
       const works = parseCSV(text)
         .filter(w => w.title || w.link)
+        .filter(w => (w.visibility || '').toLowerCase() !== 'private')   // visibility column: private = hidden, public or empty = shown
         .map(w => {
           sortLinks(w);
           return {...w, kind: (w.type || 'other').toLowerCase(), d: readDate(w.date || '')};
